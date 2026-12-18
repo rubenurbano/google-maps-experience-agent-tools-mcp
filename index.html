@@ -1,0 +1,3412 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Google Maps Experience Agent Tools + MCP by Rubén Sbarsky</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & PALETA TERRACOTA Y EXPRESO (PALETA OFICIAL)
+       ========================================================================== */
+    :root {
+      --color-pastel: #FFD7D9;
+      --color-salmon: #F99490;
+      --color-terracotta: #DD6450;
+      --color-sienna: #A74926;
+      --color-espresso: #603218;
+      --color-mahogany: #7D361C;
+      --color-clay: #C4553B;
+      --color-rust: #843B1F;
+      --color-cocoa-muted: #7C462A;
+      --color-trail-green: #10B981;
+
+      /* Modo Claro */
+      --bg-app: #FFF8F7;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #FFECEE;
+      --bg-nav: rgba(255, 255, 255, 0.94);
+      --border-default: #FFD7D9;
+      --text-primary: #603218;
+      --text-secondary: #7C462A;
+      --text-accent: #A74926;
+      --code-bg: #2D170C;
+      --code-text: #FFF1F0;
+      --shadow-card: 0 8px 24px -4px rgba(96, 50, 24, 0.08);
+      --base-font-size: 16px;
+    }
+
+    html.dark {
+      /* Modo Oscuro (Default) */
+      --bg-app: #1F1008;
+      --bg-card: #2D170C;
+      --bg-subtle: #24130A;
+      --bg-nav: rgba(31, 16, 8, 0.95);
+      --border-default: #4D2815;
+      --text-primary: #FFF1F0;
+      --text-secondary: #F8DDDC;
+      --text-accent: #F99490;
+      --code-bg: #160B05;
+      --code-text: #FFD7D9;
+      --shadow-card: 0 10px 30px -5px rgba(0, 0, 0, 0.45);
+    }
+
+    /* ==========================================================================
+       RESET & BASE TYPOGRAPHY (MOBILE-FIRST / GALAXY A02s 360px SAFE)
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-size: var(--base-font-size);
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      line-height: 1.65;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      padding-top: 64px;
+      padding-bottom: 40px;
+    }
+
+    ::selection {
+      background-color: var(--color-terracotta);
+      color: #FFFFFF;
+    }
+
+    /* ==========================================================================
+       PROGRESS BAR & TOP FIXED NAVIGATION
+       ========================================================================== */
+    #read-progress-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: transparent;
+      z-index: 60;
+    }
+
+    #read-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #A74926 0%, #DD6450 50%, #F99490 100%);
+      transition: width 0.15s ease-out;
+    }
+
+    header.top-bar {
+      position: fixed;
+      top: 4px;
+      left: 0;
+      right: 0;
+      height: 58px;
+      background: var(--bg-nav);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-default);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 8px;
+    }
+
+    .brand-mini {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 10px;
+    }
+
+    .brand-mini:focus-visible {
+      outline: 2px solid var(--color-salmon);
+    }
+
+    nav.tab-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      flex: 1;
+      padding: 4px 2px;
+    }
+
+    nav.tab-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 42px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-default);
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .chip:hover {
+      border-color: var(--color-terracotta);
+      background-color: var(--bg-subtle);
+    }
+
+    .chip.active {
+      background: linear-gradient(135deg, #A74926 0%, #DD6450 100%);
+      color: #FFFFFF;
+      border-color: #DD6450;
+      box-shadow: 0 4px 12px rgba(221, 100, 80, 0.35);
+    }
+
+    .chip:focus-visible {
+      outline: 2px solid var(--color-salmon);
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================================
+       INDEX DRAWER (#dr) - REQUISITO ESPECÍFICO
+       ========================================================================== */
+    #dr {
+      position: fixed;
+      top: 62px;
+      left: 0;
+      bottom: 0;
+      width: min(330px, 88vw);
+      background: #1F1008;
+      border-right: 1px solid #4D2815;
+      transform: translateX(-105%);
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 45;
+      overflow-y: auto;
+      padding: 12px;
+      box-shadow: 8px 0 30px rgba(0, 0, 0, 0.6);
+    }
+
+    html:not(.dark) #dr {
+      background: #FFF8F7;
+      border-right: 1px solid #FFD7D9;
+      box-shadow: 8px 0 30px rgba(96, 50, 24, 0.15);
+    }
+
+    #dr.o {
+      transform: translateX(0);
+    }
+
+    #dr-backdrop {
+      position: fixed;
+      inset: 62px 0 0 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    #dr-backdrop.o {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #dr a {
+      display: flex;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: 10px;
+      color: var(--text-primary);
+      cursor: pointer;
+      min-height: 44px;
+      font-size: 0.92rem;
+      font-weight: 500;
+      margin-bottom: 4px;
+      text-decoration: none;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    #dr a:hover {
+      background: rgba(221, 100, 80, 0.12);
+    }
+
+    #dr a.on {
+      background: rgba(221, 100, 80, 0.22);
+      color: var(--color-salmon);
+      font-weight: 700;
+      border-left: 3px solid var(--color-terracotta);
+    }
+
+    html:not(.dark) #dr a.on {
+      color: var(--color-sienna);
+    }
+
+    /* ==========================================================================
+       UTILITY TOOLBAR (SEARCH, FONT SIZE, THEME, PRINT)
+       ========================================================================== */
+    .utility-bar {
+      max-width: 980px;
+      margin: 12px auto 0;
+      padding: 0 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1 1 220px;
+      min-width: 0;
+    }
+
+    .search-box input {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 36px 8px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 0.9rem;
+    }
+
+    .search-box input:focus {
+      outline: 2px solid var(--color-terracotta);
+      border-color: transparent;
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 6px;
+      display: none;
+    }
+
+    .utility-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .util-btn {
+      min-height: 42px;
+      min-width: 42px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.2s ease;
+    }
+
+    .util-btn:hover {
+      border-color: var(--color-terracotta);
+      background: var(--bg-subtle);
+    }
+
+    /* Search Results Panel */
+    #search-results-panel {
+      max-width: 980px;
+      margin: 10px auto 0;
+      padding: 0 14px;
+      display: none;
+    }
+
+    #search-results-panel.visible {
+      display: block;
+    }
+
+    .search-results-card {
+      background: var(--bg-card);
+      border: 2px solid var(--color-terracotta);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .search-hit {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      margin-top: 8px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: border-color 0.2s;
+    }
+
+    .search-hit:hover {
+      border-color: var(--color-terracotta);
+    }
+
+    /* ==========================================================================
+       MAIN CONTAINER & SECTIONS (TABS)
+       ========================================================================== */
+    main {
+      max-width: 980px;
+      margin: 14px auto 0;
+      padding: 0 14px;
+    }
+
+    section.tab-panel {
+      display: none;
+      animation: fadeSlideIn 0.28s ease-out;
+    }
+
+    section.tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ==========================================================================
+       CARDS, HERO & TYPOGRAPHY ELEMENTS
+       ========================================================================== */
+    .hero-card {
+      background: linear-gradient(135deg, #603218 0%, #7D361C 50%, #A74926 100%);
+      color: #FFF1F0;
+      border-radius: 20px;
+      padding: 22px 18px;
+      margin-bottom: 20px;
+      border: 1px solid #DD6450;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-title-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .hero-logo-box {
+      width: 56px;
+      height: 56px;
+      flex-shrink: 0;
+      border-radius: 14px;
+      background: #0a1428;
+      border: 1.5px solid #38bdf8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+
+    .hero-card h1 {
+      font-size: clamp(1.35rem, 4.5vw, 2.15rem);
+      line-height: 1.22;
+      font-weight: 800;
+      color: #FFFFFF;
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .hero-subtitle {
+      font-size: 1rem;
+      color: #FFD7D9;
+      margin-bottom: 16px;
+      font-weight: 500;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(31, 16, 8, 0.55);
+      color: #FFD7D9;
+      border: 1px solid rgba(255, 215, 217, 0.35);
+    }
+
+    .hero-svg-wrapper {
+      width: 100%;
+      max-width: 440px;
+      margin: 16px auto;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(249, 148, 144, 0.4);
+      background: #140904;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    .hero-svg-wrapper svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-default);
+      border-radius: 18px;
+      padding: 20px 16px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    @media (min-width: 640px) {
+      .card {
+        padding: 26px 24px;
+      }
+      .hero-card {
+        padding: 30px 28px;
+      }
+    }
+
+    h2.section-heading {
+      font-size: clamp(1.3rem, 4vw, 1.75rem);
+      color: var(--text-accent);
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--border-default);
+      line-height: 1.3;
+    }
+
+    h3 {
+      font-size: 1.18rem;
+      color: var(--text-primary);
+      margin: 18px 0 10px;
+      line-height: 1.35;
+    }
+
+    h4 {
+      font-size: 1.02rem;
+      color: var(--text-accent);
+      margin: 14px 0 8px;
+    }
+
+    p {
+      margin-bottom: 12px;
+      color: var(--text-secondary);
+    }
+
+    ul, ol {
+      margin: 0 0 14px 20px;
+      color: var(--text-secondary);
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    strong {
+      color: var(--text-primary);
+    }
+
+    /* Callout boxes */
+    .callout {
+      background: var(--bg-subtle);
+      border-left: 4px solid var(--color-terracotta);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 14px 0;
+    }
+
+    .callout.warning {
+      border-left-color: #F59E0B;
+    }
+
+    .callout.success {
+      border-left-color: var(--color-trail-green);
+    }
+
+    /* ==========================================================================
+       CODE BLOCKS & COPY BUTTONS
+       ========================================================================== */
+    .code-wrapper {
+      background: var(--code-bg);
+      border: 1px solid #4D2815;
+      border-radius: 14px;
+      margin: 14px 0;
+      overflow: hidden;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid #4D2815;
+      gap: 8px;
+    }
+
+    .code-lang {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-salmon);
+    }
+
+    .copy-btn {
+      min-height: 36px;
+      padding: 4px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--color-terracotta);
+      background: rgba(221, 100, 80, 0.18);
+      color: #FFD7D9;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.2s ease;
+    }
+
+    .copy-btn:hover {
+      background: var(--color-terracotta);
+      color: #FFFFFF;
+    }
+
+    pre {
+      padding: 14px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: var(--code-text);
+      white-space: pre;
+    }
+
+    code.inline-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: var(--bg-subtle);
+      color: var(--text-accent);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.88em;
+      border: 1px solid var(--border-default);
+      word-break: break-word;
+    }
+
+    /* ==========================================================================
+       TABLES (RESPONSIVE SCROLL)
+       ========================================================================== */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 14px 0;
+      border-radius: 12px;
+      border: 1px solid var(--border-default);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 480px;
+      font-size: 0.9rem;
+    }
+
+    th {
+      background: var(--color-sienna);
+      color: #FFFFFF;
+      text-align: left;
+      padding: 11px 14px;
+      font-weight: 700;
+    }
+
+    td {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      vertical-align: top;
+    }
+
+    tr:nth-child(even) td {
+      background: var(--bg-subtle);
+    }
+
+    /* ==========================================================================
+       EXTERNAL URL CARDS + MANDATORY "ABRIR ENLACE EN NUEVA VENTANA" BUTTON
+       ========================================================================== */
+    .url-item {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      border-radius: 14px;
+      padding: 14px;
+      margin: 12px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .url-title {
+      font-weight: 700;
+      color: var(--text-primary);
+      font-size: 0.96rem;
+    }
+
+    .url-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      color: var(--text-accent);
+      word-break: break-all;
+    }
+
+    .url-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-primary, .btn-secondary {
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background: var(--color-sienna);
+      color: #FFFFFF;
+      border: 1px solid var(--color-terracotta);
+    }
+
+    .btn-primary:hover {
+      background: var(--color-espresso);
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-default);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--color-terracotta);
+      background: var(--bg-subtle);
+    }
+
+    /* ==========================================================================
+       ACCORDIONS (Q&A, CASES, PROJECTS, ERRORS)
+       ========================================================================== */
+    .qa-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    details.accordion-item {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      border-radius: 14px;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+
+    details.accordion-item summary {
+      padding: 14px 16px;
+      min-height: 48px;
+      font-weight: 700;
+      color: var(--text-primary);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      user-select: none;
+    }
+
+    details.accordion-item summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.accordion-item summary::after {
+      content: "＋";
+      font-size: 1.2rem;
+      color: var(--color-terracotta);
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+
+    details.accordion-item[open] summary::after {
+      content: "－";
+    }
+
+    details.accordion-item[open] summary {
+      border-bottom: 1px solid var(--border-default);
+      background: rgba(221, 100, 80, 0.1);
+    }
+
+    .accordion-body {
+      padding: 14px 16px;
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       INTERACTIVE CHECKLIST
+       ========================================================================== */
+    .checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      margin-bottom: 8px;
+      cursor: pointer;
+      min-height: 46px;
+    }
+
+    .checklist-item input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      margin-top: 2px;
+      accent-color: var(--color-terracotta);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .checklist-item.checked span {
+      text-decoration: line-through;
+      opacity: 0.72;
+    }
+
+    .progress-pill {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--color-sienna);
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 0.85rem;
+      margin-bottom: 12px;
+    }
+
+    /* ==========================================================================
+       BOTTOM TAB NAVIGATION & MANDATORY SIGNATURE FOOTER
+       ========================================================================== */
+    .tab-footer-nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 26px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border-default);
+    }
+
+    .tab-footer-nav button {
+      flex: 1 1 140px;
+    }
+
+    .author-signature-box {
+      margin-top: 22px;
+      padding: 18px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(96, 50, 24, 0.35) 0%, rgba(167, 73, 38, 0.25) 100%);
+      border: 1px solid var(--border-default);
+      text-align: center;
+    }
+
+    .author-signature-box .sig-name {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--text-accent);
+    }
+
+    .author-signature-box .sig-motto {
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* ==========================================================================
+       DRAGGABLE FLOATING BUTTONS (INICIO & ARRIBA)
+       ========================================================================== */
+    .floating-draggable {
+      position: fixed;
+      z-index: 48;
+      min-width: 52px;
+      min-height: 52px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #A74926 0%, #DD6450 100%);
+      color: #FFFFFF;
+      border: 2px solid #FFD7D9;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+      font-weight: 800;
+      font-size: 0.78rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .floating-draggable:active {
+      cursor: grabbing;
+      transform: scale(0.96);
+    }
+
+    #fab-home {
+      bottom: 84px;
+      right: 14px;
+    }
+
+    #fab-top {
+      bottom: 20px;
+      right: 14px;
+    }
+
+    /* ==========================================================================
+       TOAST NOTIFICATION (NO ALERT/CONFIRM)
+       ========================================================================== */
+    #toast-msg {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #1F1008;
+      color: #FFD7D9;
+      border: 1px solid #DD6450;
+      padding: 12px 20px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      z-index: 99;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      transition: transform 0.25s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    #toast-msg.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==========================================================================
+       SVG ANIMATIONS & REDUCED MOTION
+       ========================================================================== */
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes spinReverse {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.55; transform: scale(0.98); }
+      50% { opacity: 1; transform: scale(1.03); }
+    }
+
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -60; }
+    }
+
+    @keyframes floatPin {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+
+    .svg-orbit-cw {
+      transform-origin: 200px 250px;
+      animation: spinSlow 24s linear infinite;
+    }
+
+    .svg-orbit-ccw {
+      transform-origin: 200px 250px;
+      animation: spinReverse 18s linear infinite;
+    }
+
+    .svg-pulse {
+      transform-origin: 200px 250px;
+      animation: pulseGlow 3.5s ease-in-out infinite;
+    }
+
+    .svg-flow-line {
+      stroke-dasharray: 8 7;
+      animation: dashFlow 2.2s linear infinite;
+    }
+
+    .svg-pin-float {
+      animation: floatPin 3s ease-in-out infinite;
+    }
+
+    .svg-paused * {
+      animation-play-state: paused !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .svg-orbit-cw, .svg-orbit-ccw, .svg-pulse, .svg-flow-line, .svg-pin-float {
+        animation: none !important;
+      }
+    }
+
+    /* ==========================================================================
+       PRINT STYLESHEET (A4 VERTICAL, 14mm/12mm, ALL TABS & ACCORDIONS OPEN)
+       ========================================================================== */
+    @page {
+      size: A4 portrait;
+      margin: 14mm 12mm;
+    }
+
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        font-size: 11pt !important;
+      }
+
+      header.top-bar, #read-progress-container, #dr, #dr-backdrop,
+      .utility-bar, #search-results-panel, .floating-draggable,
+      .tab-footer-nav, .copy-btn, .qa-controls, #toast-msg, .no-print {
+        display: none !important;
+      }
+
+      main {
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      section.tab-panel {
+        display: block !important;
+        opacity: 1 !important;
+        transform: none !important;
+        margin-bottom: 24px !important;
+      }
+
+      .hero-card, .card, .callout, .url-item, details.accordion-item {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+        border: 1px solid #888888 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+
+      .hero-card h1, h2.section-heading, h3, h4, p, li, td, strong {
+        color: #000000 !important;
+      }
+
+      pre {
+        background: #F5F5F5 !important;
+        color: #000000 !important;
+        border: 1px solid #CCCCCC !important;
+        white-space: pre-wrap !important;
+        word-break: break-word !important;
+      }
+
+      table {
+        min-width: 100% !important;
+      }
+
+      th {
+        background: #E5E5E5 !important;
+        color: #000000 !important;
+        border: 1px solid #888888 !important;
+      }
+
+      td {
+        border: 1px solid #888888 !important;
+      }
+
+      .hero-svg-wrapper {
+        background: #140904 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Barra de progreso de lectura -->
+  <div id="read-progress-container" aria-hidden="true">
+    <div id="read-progress-bar"></div>
+  </div>
+
+  <!-- Barra superior fija con Logo SVG integrado, Botón Índice y Pestañas -->
+  <header class="top-bar">
+    <div class="brand-mini" id="brand-logo-btn" role="button" tabindex="0" aria-label="Ir a Inicio" title="Tutoriales IA - Inicio">
+      <!-- Logo SVG integrado fiel al diseño de "logo tutoriales IA.jpeg" -->
+      <svg width="36" height="36" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo IA Tutoriales">
+        <defs>
+          <linearGradient id="navShieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="55%" stop-color="#0284c7"/>
+            <stop offset="100%" stop-color="#8b5cf6"/>
+          </linearGradient>
+          <linearGradient id="navTextGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#7dd3fc"/>
+            <stop offset="100%" stop-color="#0284c7"/>
+          </linearGradient>
+        </defs>
+        <rect width="100" height="100" rx="22" fill="#060d1f"/>
+        <path d="M50 8 C72 8 88 18 88 34 C88 64 70 82 50 92 C30 82 12 64 12 34 C12 18 28 8 50 8 Z" fill="none" stroke="url(#navShieldGrad)" stroke-width="4.5"/>
+        <!-- Hemisferio izquierdo cerebral -->
+        <path d="M47 24 C36 24 28 32 28 43 C28 54 36 62 47 62 M41 31 C35 31 33 36 37 40 M42 46 C35 46 34 53 40 56" fill="none" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round"/>
+        <!-- Hemisferio derecho circuito -->
+        <path d="M53 24 L62 24 L68 32 L68 54 L62 62 L53 62 M56 35 L64 35 M56 51 L64 51" fill="none" stroke="#a855f7" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="68" cy="32" r="2.8" fill="#38bdf8"/>
+        <circle cx="68" cy="54" r="2.8" fill="#c084fc"/>
+        <!-- Núcleo Play -->
+        <circle cx="50" cy="43" r="11" fill="#0c1e3a" stroke="#38bdf8" stroke-width="2.5"/>
+        <polygon points="47,38 56,43 47,48" fill="#38bdf8"/>
+        <!-- Siglas IA -->
+        <text x="50" y="81" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="18" fill="url(#navTextGrad)">IA</text>
+      </svg>
+    </div>
+
+    <nav class="tab-strip" aria-label="Navegación principal del tutorial">
+      <button class="chip" id="mb" aria-label="Abrir índice" aria-expanded="false">☰ Índice</button>
+      <button class="chip active" data-tab="0">Inicio</button>
+      <button class="chip" data-tab="1">Conceptos y Arquitectura</button>
+      <button class="chip" data-tab="2">Google Cloud y API Key</button>
+      <button class="chip" data-tab="3">Gemini CLI y Conexión MCP</button>
+      <button class="chip" data-tab="4">Las 6 Herramientas y Costes</button>
+      <button class="chip" data-tab="5">Configuración Avanzada y ADK</button>
+      <button class="chip" data-tab="6">Seguridad y Atribución</button>
+      <button class="chip" data-tab="7">Prompts</button>
+      <button class="chip" data-tab="8">10 Casos Prácticos</button>
+      <button class="chip" data-tab="9">10 Proyectos</button>
+      <button class="chip" data-tab="10">Práctica y Checklist</button>
+      <button class="chip" data-tab="11">33 Preguntas (Q&amp;A)</button>
+      <button class="chip" data-tab="12">Errores</button>
+      <button class="chip" data-tab="13">Glosario</button>
+      <button class="chip" data-tab="14">Fuentes</button>
+      <button class="chip" data-tab="15">Créditos</button>
+    </nav>
+  </header>
+
+  <!-- Panel lateral deslizante del Índice (#dr) -->
+  <div id="dr-backdrop" aria-hidden="true"></div>
+  <aside id="dr" aria-label="Índice completo de secciones"></aside>
+
+  <!-- Barra de utilidades interactivas -->
+  <div class="utility-bar no-print">
+    <div class="search-box">
+      <input type="search" id="search-input" placeholder="Buscar en todo el tutorial (ej: X-Goog-Api-Key, Pro, OAuth)..." aria-label="Buscar en el tutorial">
+      <button class="search-clear" id="search-clear-btn" aria-label="Limpiar búsqueda">✕</button>
+    </div>
+    <div class="utility-actions">
+      <button class="util-btn" id="font-dec-btn" aria-label="Reducir tamaño de letra" title="Reducir letra">A-</button>
+      <button class="util-btn" id="font-inc-btn" aria-label="Aumentar tamaño de letra" title="Aumentar letra">A+</button>
+      <button class="util-btn" id="theme-toggle-btn" aria-label="Cambiar entre modo oscuro y claro" title="Tema Oscuro / Claro">☀️ Claro</button>
+      <button class="util-btn" id="print-pdf-btn" aria-label="Imprimir o guardar como PDF" title="Imprimir / PDF">🖨️ PDF</button>
+    </div>
+  </div>
+
+  <!-- Contenedor dinámico de resultados de búsqueda -->
+  <div id="search-results-panel" role="region" aria-live="polite">
+    <div class="search-results-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <strong id="search-count-label">Resultados encontrados</strong>
+        <button class="util-btn" id="close-search-btn" style="min-height:34px;padding:0 10px;">Cerrar</button>
+      </div>
+      <div id="search-hits-list"></div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       PLANTILLA ÚNICA OCULTA PARA EL SVG HERO Y CRÉDITOS (4:5 VERTICAL)
+       ========================================================================== -->
+  <template id="master-svg-template">
+    <svg viewBox="0 0 400 500" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ilustración animada de conexión entre Modelo de Lenguaje LLM, Protocolo MCP y las seis herramientas geográficas de Google Maps Experience Agent Tools">
+      <defs>
+        <radialGradient id="__PREFIX__bgGlow" cx="50%" cy="48%" r="55%">
+          <stop offset="0%" stop-color="#DD6450" stop-opacity="0.35"/>
+          <stop offset="55%" stop-color="#603218" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#140904" stop-opacity="1"/>
+        </radialGradient>
+        <linearGradient id="__PREFIX__coreGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#FFD7D9"/>
+          <stop offset="45%" stop-color="#F99490"/>
+          <stop offset="100%" stop-color="#DD6450"/>
+        </linearGradient>
+        <linearGradient id="__PREFIX__pinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#F99490"/>
+          <stop offset="50%" stop-color="#DD6450"/>
+          <stop offset="100%" stop-color="#A74926"/>
+        </linearGradient>
+        <filter id="__PREFIX__neonBlur" x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur stdDeviation="4" result="blur"/>
+          <feMerge>
+            <feMergeNode in="blur"/>
+            <feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+      </defs>
+
+      <!-- Fondo atmosférico -->
+      <rect width="400" height="500" fill="#140904"/>
+      <rect width="400" height="500" fill="url(#__PREFIX__bgGlow)"/>
+
+      <!-- Retícula topográfica y coordenadas -->
+      <g stroke="#4D2815" stroke-width="0.8" opacity="0.55">
+        <line x1="0" y1="80" x2="400" y2="80"/>
+        <line x1="0" y1="165" x2="400" y2="165"/>
+        <line x1="0" y1="250" x2="400" y2="250"/>
+        <line x1="0" y1="335" x2="400" y2="335"/>
+        <line x1="0" y1="420" x2="400" y2="420"/>
+        <line x1="80" y1="0" x2="80" y2="500"/>
+        <line x1="200" y1="0" x2="200" y2="500"/>
+        <line x1="320" y1="0" x2="320" y2="500"/>
+      </g>
+
+      <!-- Anillos orbitales MCP multicapa -->
+      <g class="svg-orbit-cw">
+        <circle cx="200" cy="250" r="142" fill="none" stroke="#F99490" stroke-width="1.3" stroke-dasharray="10 8" opacity="0.55"/>
+        <circle cx="200" cy="108" r="5" fill="#FFD7D9" filter="url(#__PREFIX__neonBlur)"/>
+        <circle cx="200" cy="392" r="5" fill="#DD6450" filter="url(#__PREFIX__neonBlur)"/>
+      </g>
+
+      <g class="svg-orbit-ccw">
+        <circle cx="200" cy="250" r="106" fill="none" stroke="#DD6450" stroke-width="1.8" stroke-dasharray="24 12 4 12" opacity="0.75"/>
+        <circle cx="94" cy="250" r="4.5" fill="#10B981"/>
+        <circle cx="306" cy="250" r="4.5" fill="#F99490"/>
+      </g>
+
+      <!-- Líneas de flujo Streamable HTTP desde el núcleo MCP hacia los 6 nodos de herramientas -->
+      <g stroke="#F99490" stroke-width="2" fill="none" opacity="0.85">
+        <path d="M200 250 L82 115" class="svg-flow-line"/>
+        <path d="M200 250 L318 115" class="svg-flow-line"/>
+        <path d="M200 250 L62 250" class="svg-flow-line"/>
+        <path d="M200 250 L338 250" class="svg-flow-line"/>
+        <path d="M200 250 L82 385" class="svg-flow-line"/>
+        <path d="M200 250 L318 385" class="svg-flow-line"/>
+      </g>
+
+      <!-- Nodo Superior Central: LLM & Terminal Gemini CLI -->
+      <g transform="translate(120, 22)">
+        <rect width="160" height="44" rx="12" fill="#2D170C" stroke="#FFD7D9" stroke-width="1.5"/>
+        <circle cx="20" cy="22" r="6" fill="#10B981"/>
+        <text x="90" y="20" text-anchor="middle" fill="#FFD7D9" font-family="monospace" font-size="10.5" font-weight="bold">GEMINI CLI / LLM</text>
+        <text x="90" y="34" text-anchor="middle" fill="#F99490" font-family="monospace" font-size="8.5">Streamable HTTP</text>
+      </g>
+      <line x1="200" y1="66" x2="200" y2="178" stroke="#FFD7D9" stroke-width="2.2" class="svg-flow-line"/>
+
+      <!-- Núcleo Central: Servidor MCP + Pin Geográfico Flotante -->
+      <g class="svg-pulse">
+        <circle cx="200" cy="250" r="66" fill="#2D170C" stroke="url(#__PREFIX__coreGrad)" stroke-width="3" filter="url(#__PREFIX__neonBlur)"/>
+        <circle cx="200" cy="250" r="54" fill="none" stroke="#A74926" stroke-width="1.2"/>
+      </g>
+
+      <g class="svg-pin-float">
+        <path d="M200 198 C181 198 167 212 167 230 C167 253 200 284 200 284 C200 284 233 253 233 230 C233 212 219 198 200 198 Z" fill="url(#__PREFIX__pinGrad)" stroke="#FFD7D9" stroke-width="2"/>
+        <circle cx="200" cy="229" r="11" fill="#1F1008"/>
+        <circle cx="200" cy="229" r="5" fill="#10B981"/>
+      </g>
+      <text x="200" y="302" text-anchor="middle" fill="#FFFFFF" font-family="monospace" font-size="11" font-weight="bold">MCP SERVER</text>
+
+      <!-- Las 6 Herramientas Oficiales alrededor -->
+      <!-- 1. search_places -->
+      <g transform="translate(22, 92)">
+        <rect width="120" height="38" rx="10" fill="#2D170C" stroke="#DD6450" stroke-width="1.4"/>
+        <text x="60" y="17" text-anchor="middle" fill="#FFD7D9" font-family="monospace" font-size="9.5" font-weight="bold">search_places</text>
+        <text x="60" y="30" text-anchor="middle" fill="#F99490" font-family="sans-serif" font-size="8.5">Lugares y Negocios</text>
+      </g>
+
+      <!-- 2. compute_routes -->
+      <g transform="translate(258, 92)">
+        <rect width="120" height="38" rx="10" fill="#2D170C" stroke="#DD6450" stroke-width="1.4"/>
+        <text x="60" y="17" text-anchor="middle" fill="#FFD7D9" font-family="monospace" font-size="9.5" font-weight="bold">compute_routes</text>
+        <text x="60" y="30" text-anchor="middle" fill="#F99490" font-family="sans-serif" font-size="8.5">Rutas y Distancias</text>
+      </g>
+
+      <!-- 3. lookup_weather -->
+      <g transform="translate(10, 231)">
+        <rect width="112" height="38" rx="10" fill="#2D170C" stroke="#F99490" stroke-width="1.4"/>
+        <text x="56" y="17" text-anchor="middle" fill="#FFD7D9" font-family="monospace" font-size="9.2" font-weight="bold">lookup_weather</text>
+        <text x="56" y="30" text-anchor="middle" fill="#F99490" font-family="sans-serif" font-size="8.5">Clima, Aire y Polen</text>
+      </g>
+
+      <!-- 4. search_along_route -->
+      <g transform="translate(278, 231)">
+        <rect width="114" height="38" rx="10" fill="#2D170C" stroke="#F99490" stroke-width="1.4"/>
+        <text x="57" y="17" text-anchor="middle" fill="#FFD7D9" font-family="monospace" font-size="8.8" font-weight="bold">search_along_route</text>
+        <text x="57" y="30" text-anchor="middle" fill="#F99490" font-family="sans-serif" font-size="8.5">Búsqueda en Ruta</text>
+      </g>
+
+      <!-- 5. resolve_names -->
+      <g transform="translate(22, 366)">
+        <rect width="120" height="38" rx="10" fill="#2D170C" stroke="#DD6450" stroke-width="1.4"/>
+        <text x="60" y="17" text-anchor="middle" fill="#FFD7D9" font-family="monospace" font-size="9.5" font-weight="bold">resolve_names</text>
+        <text x="60" y="30" text-anchor="middle" fill="#F99490" font-family="sans-serif" font-size="8.5">Texto a Place ID</text>
+      </g>
+
+      <!-- 6. resolve_maps_urls -->
+      <g transform="translate(258, 366)">
+        <rect width="120" height="38" rx="10" fill="#2D170C" stroke="#DD6450" stroke-width="1.4"/>
+        <text x="60" y="17" text-anchor="middle" fill="#FFD7D9" font-family="monospace" font-size="9.2" font-weight="bold">resolve_maps_urls</text>
+        <text x="60" y="30" text-anchor="middle" fill="#F99490" font-family="sans-serif" font-size="8.5">Enlaces a Entidades</text>
+      </g>
+
+      <!-- Barra inferior Endpoint Oficial -->
+      <g transform="translate(40, 436)">
+        <rect width="320" height="42" rx="12" fill="#1F1008" stroke="#A74926" stroke-width="1.5"/>
+        <text x="160" y="18" text-anchor="middle" fill="#10B981" font-family="monospace" font-size="9.5" font-weight="bold">● READY (6 TOOLS) • X-Goog-Api-Key</text>
+        <text x="160" y="33" text-anchor="middle" fill="#FFD7D9" font-family="monospace" font-size="9">https://mapstools.googleapis.com/mcp</text>
+      </g>
+    </svg>
+  </template>
+
+  <!-- ==========================================================================
+       CONTENIDO PRINCIPAL: 16 PESTAÑAS INDEPENDIENTES
+       ========================================================================== -->
+  <main id="main-content">
+
+    <!-- ========================================================================
+         PESTAÑA 0: INICIO
+         ======================================================================== -->
+    <section class="tab-panel active" id="tab-0" data-t="Inicio">
+      <div class="hero-card">
+        <div class="hero-title-row">
+          <!-- Logo integrado a la izquierda del título principal en INICIO -->
+          <div class="hero-logo-box" aria-hidden="true">
+            <svg width="44" height="44" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="heroShieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#38bdf8"/>
+                  <stop offset="55%" stop-color="#0284c7"/>
+                  <stop offset="100%" stop-color="#8b5cf6"/>
+                </linearGradient>
+                <linearGradient id="heroTextGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#7dd3fc"/>
+                  <stop offset="100%" stop-color="#0284c7"/>
+                </linearGradient>
+              </defs>
+              <path d="M50 8 C72 8 88 18 88 34 C88 64 70 82 50 92 C30 82 12 64 12 34 C12 18 28 8 50 8 Z" fill="none" stroke="url(#heroShieldGrad)" stroke-width="4.5"/>
+              <path d="M47 24 C36 24 28 32 28 43 C28 54 36 62 47 62 M41 31 C35 31 33 36 37 40 M42 46 C35 46 34 53 40 56" fill="none" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M53 24 L62 24 L68 32 L68 54 L62 62 L53 62 M56 35 L64 35 M56 51 L64 51" fill="none" stroke="#a855f7" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="68" cy="32" r="2.8" fill="#38bdf8"/>
+              <circle cx="68" cy="54" r="2.8" fill="#c084fc"/>
+              <circle cx="50" cy="43" r="11" fill="#0c1e3a" stroke="#38bdf8" stroke-width="2.5"/>
+              <polygon points="47,38 56,43 47,48" fill="#38bdf8"/>
+              <text x="50" y="81" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="18" fill="url(#heroTextGrad)">IA</text>
+            </svg>
+          </div>
+          <h1>Google Maps Experience Agent Tools + MCP by Rubén Sbarsky</h1>
+        </div>
+
+        <p class="hero-subtitle">Tutorial completo desde cero: conectar modelos de IA (LLM) al servidor MCP de Google Maps sin programar un servidor propio.</p>
+
+        <div class="badge-row">
+          <span class="badge">📅 Elaboración: 13/12/2026</span>
+          <span class="badge">🎯 Nivel: Principiante absoluto</span>
+          <span class="badge">🔌 Protocolo: Streamable HTTP MCP</span>
+          <span class="badge">🛠️ 6 Herramientas Oficiales</span>
+        </div>
+
+        <!-- Contenedor SVG Hero Animado (Instancia 1) -->
+        <div class="hero-svg-wrapper" id="svg-host-home"></div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px;">
+          <button class="btn-primary" id="ix">☰ Ver índice</button>
+          <button class="btn-secondary" data-goto="1">Comenzar Tutorial →</button>
+          <button class="btn-secondary" id="toggle-svg-anim-btn" style="font-size:0.8rem;">⏯️ Pausar/Reanudar SVG</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">1. Qué vamos a construir y aviso documental</h2>
+        <div class="callout warning">
+          <strong>Importante:</strong> este tutorial se basa principalmente en la documentación oficial de <em>Google Maps Experience Agent Tools</em> consultada el <strong>13/12/2026</strong>. Las interfaces de Google Cloud y las versiones de Gemini CLI pueden cambiar. Si algún botón aparece con otro nombre, utiliza los enlaces oficiales de la pestaña <strong>Fuentes</strong>.
+        </div>
+
+        <p>Imagina que escribes a un asistente de IA peticiones reales en lenguaje cotidiano:</p>
+        <ul>
+          <li>«Encuentra talleres de bicicletas eléctricas cerca de Alborache».</li>
+          <li>«Busca restaurantes en Benidorm que estén abiertos».</li>
+          <li>«Calcula una ruta entre Alborache y Valencia».</li>
+          <li>«¿Qué tiempo hará en Benidorm durante los próximos días?».</li>
+          <li>«Busca cafeterías a lo largo de una ruta».</li>
+          <li>«Resuelve esta dirección de Google Maps y dime qué lugar representa».</li>
+        </ul>
+
+        <p>Un modelo de lenguaje (LLM) comprende esas preguntas, pero no dispone por sí solo de información geográfica actualizada ni de acceso directo a Google Maps. <strong>Google Maps Experience Agent Tools</strong> permite que un modelo de IA consulte herramientas especializadas mediante el protocolo <strong>MCP</strong>.</p>
+
+        <h3>Flujo paso a paso del resultado esperado</h3>
+        <ol>
+          <li>Escribes una pregunta en <strong>Gemini CLI</strong>.</li>
+          <li>Gemini interpreta lo que necesitas.</li>
+          <li>Gemini decide qué herramienta de Google Maps puede resolverlo.</li>
+          <li>La conexión MCP envía la solicitud al servidor remoto de Google.</li>
+          <li>Google devuelve datos estructurados.</li>
+          <li>Gemini utiliza esos datos para preparar una respuesta fundamentada.</li>
+        </ol>
+
+        <div class="callout success">
+          <strong>Clave fundamental:</strong> No vamos a desarrollar un servidor MCP propio. Google ya proporciona el servidor remoto y nosotros configuraremos un cliente compatible (Gemini CLI) para conectarnos a él.
+        </div>
+
+        <h3>Datos oficiales de conexión MCP</h3>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Endpoint Oficial MCP</span>
+            <button class="copy-btn" data-copy="https://mapstools.googleapis.com/mcp">📋 Copiar</button>
+          </div>
+          <pre>https://mapstools.googleapis.com/mcp</pre>
+        </div>
+
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Cabecera HTTP de Autenticación</span>
+            <button class="copy-btn" data-copy="X-Goog-Api-Key">📋 Copiar</button>
+          </div>
+          <pre>X-Goog-Api-Key</pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">Requisitos previos y comprobación en Windows</h2>
+        <p>Para trabajar con un ordenador Windows y Gemini CLI necesitarás:</p>
+        <ul>
+          <li>Una cuenta de Google y acceso a Google Cloud Console.</li>
+          <li>Un proyecto de Google Cloud con facturación vinculada y forma de autenticación admitida.</li>
+          <li><strong>Node.js 20 o superior</strong> (requisito oficial actual para instalar Gemini CLI).</li>
+          <li>Gemini CLI instalado y conexión a Internet.</li>
+        </ul>
+
+        <h3>Comprobar Node.js y npm en PowerShell</h3>
+        <p>Pulsa Inicio de Windows, escribe <code class="inline-code">PowerShell</code>, ábrelo y ejecuta ambos comandos para verificar que tienes Node.js v20.x.x o superior:</p>
+
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">PowerShell — Verificar entorno</span>
+            <button class="copy-btn" data-copy="node --version&#10;npm --version">📋 Copiar</button>
+          </div>
+          <pre>node --version
+npm --version</pre>
+        </div>
+
+        <p>Si aparece un mensaje indicando que <code class="inline-code">node</code> no se reconoce, instala Node.js desde su web oficial, cierra PowerShell, vuelve a abrirlo y repite la comprobación.</p>
+
+        <div class="url-item">
+          <div class="url-title">Descarga oficial de Node.js (v20 o superior)</div>
+          <div class="url-text">https://nodejs.org/</div>
+          <div class="url-actions">
+            <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer" class="btn-primary">🌐 Abrir enlace en nueva ventana</a>
+            <button class="btn-secondary copy-btn" data-copy="https://nodejs.org/">📋 Copiar URL</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 1: CONCEPTOS Y ARQUITECTURA
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-1" data-t="Conceptos y Arquitectura">
+      <div class="card">
+        <h2 class="section-heading">2. Conceptos básicos explicados desde cero</h2>
+        <p>Antes de tocar Google Cloud, es indispensable comprender los siete pilares que intervienen en el sistema:</p>
+
+        <h3>2.1. ¿Qué es un LLM?</h3>
+        <p><strong>LLM</strong> significa <em>Large Language Model</em> (modelo grande de lenguaje). Es la inteligencia artificial que interpreta y genera lenguaje natural (como Gemini, GPT o Claude). El LLM es el <strong>cerebro</strong> que razona y decide, pero necesita herramientas conectadas para consultar datos geográficos en tiempo real.</p>
+
+        <h3>2.2. ¿Qué es un agente de IA?</h3>
+        <p>Un <strong>agente</strong> es un sistema que utiliza un modelo de IA y puede recurrir a herramientas externas para realizar tareas en varios pasos: recibe una petición, decide qué herramienta invocar, examina el resultado, realiza llamadas adicionales si hace falta y redacta la respuesta final.</p>
+
+        <h3>2.3. ¿Qué es una API?</h3>
+        <p><strong>API</strong> (<em>Application Programming Interface</em>) es la interfaz que permite que dos programas se comuniquen definiendo cómo se formula una petición y qué datos estructurados se devuelven.</p>
+
+        <h3>2.4. ¿Qué es MCP?</h3>
+        <p><strong>MCP</strong> significa <em>Model Context Protocol</em>. Es un protocolo abierto que estandariza cómo una aplicación de IA descubre y utiliza herramientas externas. <strong>MCP no es una IA ni es Google Maps</strong>: es el protocolo de comunicación entre el cliente y el servidor.</p>
+
+        <h3>2.5. ¿Qué es un servidor MCP?</h3>
+        <p>Es el servicio remoto que expone las herramientas a los clientes MCP. Google mantiene el servidor en <code class="inline-code">https://mapstools.googleapis.com/mcp</code>, por lo que no necesitas instalar ningún servidor en tu PC.</p>
+
+        <h3>2.6. ¿Qué es un cliente MCP?</h3>
+        <p>Es la aplicación que se conecta al servidor MCP y pone sus herramientas a disposición del modelo (por ejemplo, <strong>Gemini CLI</strong>, aplicaciones de escritorio compatibles o agentes creados con <strong>Google ADK</strong>).</p>
+
+        <h3>2.7. ¿Qué es Google Cloud?</h3>
+        <p>Es la plataforma en la nube de Google donde se administran proyectos, APIs habilitadas, credenciales (claves API / OAuth), facturación, cuotas y consumo.</p>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">3. Qué es Google Maps Experience Agent Tools</h2>
+        <p>Es un servicio de <strong>Google Maps Platform</strong> (anteriormente denominado <strong>Maps Grounding Lite</strong>) diseñado para fundamentar aplicaciones y agentes de IA con datos geoespaciales oficiales mediante <strong>MCP</strong> y <strong>REST</strong>.</p>
+
+        <h3>3.1 y 3.2. Diferencias frente a Google Maps tradicional y Google Maps Grounding</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Característica</th>
+                <th>Maps Experience Agent Tools</th>
+                <th>Google Maps Grounding</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Orientación</strong></td>
+                <td>Herramientas para agentes</td>
+                <td>Fundamentación integrada en Gemini</td>
+              </tr>
+              <tr>
+                <td><strong>Modelos</strong></td>
+                <td>Diversos LLM compatibles</td>
+                <td>Modelos Gemini compatibles</td>
+              </tr>
+              <tr>
+                <td><strong>MCP</strong></td>
+                <td>Sí (nativo remoto)</td>
+                <td>No es el mecanismo principal</td>
+              </tr>
+              <tr>
+                <td><strong>REST</strong></td>
+                <td>Sí</td>
+                <td>Integración mediante API de Gemini</td>
+              </tr>
+              <tr>
+                <td><strong>Control de llamadas</strong></td>
+                <td>Puede controlarse directamente</td>
+                <td>El modelo gestiona la fundamentación</td>
+              </tr>
+              <tr>
+                <td><strong>Uso ideal</strong></td>
+                <td>Múltiples modelos, frameworks y control directo</td>
+                <td>Aplicaciones construidas exclusivamente con Gemini</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">5. Arquitectura: cómo se comunican el LLM, MCP y Google Maps</h2>
+        <p>El modelo nunca abre un navegador con Google Maps como una persona. El cliente MCP descubre las herramientas y ejecuta la llamada HTTP transmitible cuando el LLM la solicita:</p>
+
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Diagrama de Arquitectura de Comunicación</span>
+            <button class="copy-btn" data-copy="PERSONA -> GEMINI CLI (cliente MCP) -> MODELO LLM -> PROTOCOLO MCP (Streamable HTTP) -> https://mapstools.googleapis.com/mcp -> GOOGLE MAPS EXPERIENCE AGENT TOOLS (LUGARES / RUTAS / CLIMA) -> RESPUESTA ESTRUCTURADA -> MODELO LLM -> RESPUESTA">📋 Copiar</button>
+          </div>
+          <pre>                    PERSONA
+                       |
+                       v
+                 GEMINI CLI
+                (cliente MCP)
+                       |
+                       v
+                 MODELO LLM
+              interpreta la petición
+                       |
+                       v
+              DECIDE USAR UNA TOOL
+                       |
+                       v
+                PROTOCOLO MCP
+              HTTP transmitible
+                       |
+                       v
+       https://mapstools.googleapis.com/mcp
+                       |
+                       v
+       GOOGLE MAPS EXPERIENCE AGENT TOOLS
+                       |
+          +------------+------------+
+          |            |            |
+          v            v            v
+      LUGARES        RUTAS        CLIMA
+          |            |            |
+          +------------+------------+
+                       |
+                       v
+              RESPUESTA ESTRUCTURADA
+                       |
+                       v
+                MODELO LLM
+                       |
+                       v
+                 RESPUESTA</pre>
+        </div>
+
+        <h3>5.1. Reparto de responsabilidades</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Elemento</th>
+                <th>Función exacta en el flujo</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Persona</strong></td>
+                <td>Formula la pregunta en lenguaje natural</td>
+              </tr>
+              <tr>
+                <td><strong>Gemini CLI</strong></td>
+                <td>Aplicación cliente y entorno de ejecución</td>
+              </tr>
+              <tr>
+                <td><strong>LLM</strong></td>
+                <td>Comprende, razona y selecciona herramientas</td>
+              </tr>
+              <tr>
+                <td><strong>MCP</strong></td>
+                <td>Protocolo de comunicación estandarizado</td>
+              </tr>
+              <tr>
+                <td><strong>Servidor de Google</strong></td>
+                <td>Expone las 6 herramientas remotas</td>
+              </tr>
+              <tr>
+                <td><strong>Google Maps Platform</strong></td>
+                <td>Proporciona los datos y servicios geográficos</td>
+              </tr>
+              <tr>
+                <td><strong>API key</strong></td>
+                <td>Identifica el proyecto para facturación y acceso</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>5.2. ¿Qué significa Streamable HTTP?</h3>
+        <p>Google utiliza el transporte <strong>Streamable HTTP</strong> (HTTP transmitible): una modalidad MCP sobre HTTP que intercambia mensajes y respuestas transmitidas sin necesidad de ejecutar procesos locales por <code class="inline-code">stdio</code>.</p>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 2: GOOGLE CLOUD Y API KEY
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-2" data-t="Google Cloud y API Key">
+      <div class="card">
+        <h2 class="section-heading">7 y 8. Crear un proyecto en Google Cloud desde cero</h2>
+        <p>Un <strong>proyecto de Google Cloud</strong> es el contenedor administrativo donde se agrupan la API habilitada, credenciales, facturación y cuotas. <strong>No crees varios proyectos innecesariamente</strong>; uno es suficiente.</p>
+
+        <ol>
+          <li>Abre Google Cloud Console e inicia sesión con tu cuenta de Google.</li>
+          <li>Haz clic en el <strong>selector de proyectos</strong> en la parte superior de la consola.</li>
+          <li>Selecciona <strong>«Nuevo proyecto»</strong> o <strong>«Create project»</strong>.</li>
+          <li>Escribe un nombre descriptivo (ejemplo: <code class="inline-code">Maps IA - Laboratorio</code>).</li>
+          <li>Elige la organización correspondiente a tu cuenta personal y crea el proyecto.</li>
+          <li><strong>Verifica en la barra superior que el proyecto recién creado está seleccionado.</strong></li>
+        </ol>
+
+        <div class="callout warning">
+          <strong>Error frecuente:</strong> crear la clave API en un proyecto y habilitar la API en otro diferente. Comprueba siempre el identificador de proyecto activo antes de cada paso.
+        </div>
+
+        <div class="url-item">
+          <div class="url-title">Google Cloud Console</div>
+          <div class="url-text">https://console.cloud.google.com/</div>
+          <div class="url-actions">
+            <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer" class="btn-primary">🌐 Abrir enlace en nueva ventana</a>
+            <button class="btn-secondary copy-btn" data-copy="https://console.cloud.google.com/">📋 Copiar URL</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">9. Activar la facturación y controlar el riesgo de costes</h2>
+        <p>Para habilitar <em>Maps Experience Agent Tools</em> es obligatorio vincular una cuenta de facturación al proyecto. Existen cuotas mensuales sin cargo (10.000 en Essentials y 5.000 en Pro), pero debes configurar presupuestos y vigilancia activa.</p>
+
+        <ol>
+          <li>Selecciona tu proyecto en Google Cloud Console y abre <strong>Facturación</strong>.</li>
+          <li>Crea o vincula una cuenta de facturación activa al proyecto.</li>
+          <li>Entra en la sección <strong>Presupuestos y alertas</strong> y configura un presupuesto prudente.</li>
+        </ol>
+
+        <div class="callout warning">
+          <strong>Advertencia crítica:</strong> Una alerta de presupuesto envía avisos por correo, pero <strong>no equivale necesariamente a un límite automático que corte las solicitudes</strong>. Protege siempre tu clave y controla el uso de opciones Pro.
+        </div>
+
+        <div class="url-item">
+          <div class="url-title">Google Cloud Billing (Facturación y Presupuestos)</div>
+          <div class="url-text">https://console.cloud.google.com/billing</div>
+          <div class="url-actions">
+            <a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener noreferrer" class="btn-primary">🌐 Abrir enlace en nueva ventana</a>
+            <button class="btn-secondary copy-btn" data-copy="https://console.cloud.google.com/billing">📋 Copiar URL</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">10 y 11. Habilitar la API y proteger la Clave API</h2>
+        <h3>Paso A: Habilitar Maps Experience Agent Tools</h3>
+        <ol>
+          <li>Accede a la Biblioteca de APIs con tu proyecto seleccionado.</li>
+          <li>Busca exactamente: <code class="inline-code">Maps Experience Agent Tools</code>.</li>
+          <li>Pulsa <strong>«Habilitar» / «Enable»</strong> y espera a que finalice.</li>
+        </ol>
+        <p><em>Nota:</em> No la confundas con Places API, Maps JavaScript API o Routes API.</p>
+
+        <div class="url-item">
+          <div class="url-title">Biblioteca de APIs de Google Cloud</div>
+          <div class="url-text">https://console.cloud.google.com/apis/library</div>
+          <div class="url-actions">
+            <a href="https://console.cloud.google.com/apis/library" target="_blank" rel="noopener noreferrer" class="btn-primary">🌐 Abrir enlace en nueva ventana</a>
+            <button class="btn-secondary copy-btn" data-copy="https://console.cloud.google.com/apis/library">📋 Copiar URL</button>
+          </div>
+        </div>
+
+        <h3>Paso B: Crear y restringir la clave API</h3>
+        <ol>
+          <li>Abre Credenciales de Google Maps Platform.</li>
+          <li>Pulsa <strong>«Crear credenciales» → «Clave de API»</strong> y guárdala en un lugar privado.</li>
+          <li>Edita la clave y aplica <strong>Restricción de API</strong>: permite únicamente <strong>Maps Experience Agent Tools</strong>.</li>
+          <li>Sobre la <strong>Restricción de aplicación</strong>: una restricción por referencia HTTP web no sirve para Gemini CLI en terminal. Solo aplica restricción por IP si tu IP pública de salida es fija y verificada.</li>
+        </ol>
+
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Formato de Cabecera HTTP</span>
+            <button class="copy-btn" data-copy="X-Goog-Api-Key: TU_CLAVE_API">📋 Copiar</button>
+          </div>
+          <pre>X-Goog-Api-Key: TU_CLAVE_API</pre>
+        </div>
+
+        <p><strong>Clave de demostración:</strong> Google documenta también una clave de demostración de Maps para pruebas y prototipos sin coste ni cuenta de facturación (con limitaciones respecto a producción).</p>
+
+        <div class="url-item">
+          <div class="url-title">Credenciales de Google Maps Platform</div>
+          <div class="url-text">https://console.cloud.google.com/google/maps-apis/credentials</div>
+          <div class="url-actions">
+            <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener noreferrer" class="btn-primary">🌐 Abrir enlace en nueva ventana</a>
+            <button class="btn-secondary copy-btn" data-copy="https://console.cloud.google.com/google/maps-apis/credentials">📋 Copiar URL</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 3: GEMINI CLI Y CONEXIÓN MCP
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-3" data-t="Gemini CLI y Conexión MCP">
+      <div class="card">
+        <h2 class="section-heading">12 y 13. Preparar Gemini CLI en Windows</h2>
+        <p>Gemini CLI es la interfaz de terminal oficial que actúa como <strong>cliente MCP</strong>. Recuerda distinguir dos credenciales distintas:</p>
+        <ul>
+          <li><strong>Autenticación de Gemini CLI:</strong> permite usar el modelo LLM Gemini.</li>
+          <li><strong>Clave API de Google Maps:</strong> autoriza el acceso al servidor MCP de Google Maps.</li>
+        </ul>
+
+        <h3>Instalar y verificar Gemini CLI en PowerShell</h3>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">PowerShell — Instalación global y versión</span>
+            <button class="copy-btn" data-copy="npm install -g @google/gemini-cli&#10;gemini --version">📋 Copiar</button>
+          </div>
+          <pre>npm install -g @google/gemini-cli
+gemini --version</pre>
+        </div>
+
+        <p>Si Windows indica que el comando no existe, cierra PowerShell, abre una terminal nueva y vuelve a ejecutar <code class="inline-code">gemini --version</code>. Después ejecuta <code class="inline-code">gemini</code> para completar el inicio de sesión inicial.</p>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">14. Conectar Gemini CLI con el servidor MCP de Google Maps</h2>
+        <p>Registramos el servidor remoto mediante el comando oficial <code class="inline-code">gemini mcp add</code>:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fragmento</th>
+                <th>Significado técnico</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code class="inline-code">gemini mcp add</code></td>
+                <td>Ejecuta Gemini CLI y añade un servidor MCP</td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">-s user</code></td>
+                <td>Guarda la configuración a nivel de usuario global</td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">-t http</code></td>
+                <td>Utiliza transporte Streamable HTTP</td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">-H "X-Goog-Api-Key: ..."</code></td>
+                <td>Envía la cabecera HTTP con tu clave API</td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">maps-experience-agent-tools-mcp</code></td>
+                <td>Nombre identificador de la conexión</td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">https://mapstools.googleapis.com/mcp</code></td>
+                <td>URL oficial del servidor MCP de Google</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Comando para Windows PowerShell (comillas dobles)</h3>
+        <p>Sustituye <code class="inline-code">REEMPLAZAR_POR_TU_CLAVE</code> por tu clave API real sin espacios ni símbolos extra:</p>
+
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">PowerShell — Registrar servidor MCP</span>
+            <button class="copy-btn" data-copy='gemini mcp add -s user -t http -H "X-Goog-Api-Key: REEMPLAZAR_POR_TU_CLAVE" maps-experience-agent-tools-mcp https://mapstools.googleapis.com/mcp'>📋 Copiar</button>
+          </div>
+          <pre>gemini mcp add -s user -t http -H "X-Goog-Api-Key: REEMPLAZAR_POR_TU_CLAVE" maps-experience-agent-tools-mcp https://mapstools.googleapis.com/mcp</pre>
+        </div>
+
+        <p>La configuración se almacena automáticamente en <code class="inline-code">%USERPROFILE%\.gemini\settings.json</code>. Puedes abrir esa carpeta con <code class="inline-code">explorer $HOME\.gemini</code>.</p>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">15 y 16. Comprobar la conexión y hacer las primeras consultas</h2>
+        <p>Inicia <code class="inline-code">gemini</code> en tu terminal y ejecuta el comando interno <code class="inline-code">/mcp list</code>:</p>
+
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Salida esperada en Gemini CLI</span>
+            <button class="copy-btn" data-copy="/mcp list">📋 Copiar</button>
+          </div>
+          <pre>Configured MCP servers:
+
+maps-experience-agent-tools-mcp - Ready (6 tools)
+
+Tools:
+- compute_routes
+- lookup_weather
+- resolve_maps_urls
+- resolve_names
+- search_along_route
+- search_places</pre>
+        </div>
+
+        <div class="callout success">
+          <strong>Verificación clave:</strong> debes ver <strong>Ready (6 tools)</strong>. Al realizar una consulta, revisa en la salida de la terminal que el modelo invoque realmente el nombre de la herramienta (por ejemplo <code class="inline-code">search_places</code>) y no responda solo desde su memoria interna.
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 4: LAS 6 HERRAMIENTAS Y COSTES
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-4" data-t="Las 6 Herramientas y Costes">
+      <div class="card">
+        <h2 class="section-heading">4 y 17. Las seis herramientas oficiales disponibles</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Herramienta</th>
+                <th>Función principal</th>
+                <th>Notas de uso y facturación</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code class="inline-code">search_places</code></td>
+                <td>Busca lugares y negocios a partir de una consulta de texto.</td>
+                <td>Hasta 5 lugares en Essentials; de 6 a 10 lugares o detalles ampliados requieren Pro.</td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">search_along_route</code></td>
+                <td>Busca lugares próximos a una ruta usando <code class="inline-code">retrieval_token</code>, puntos o polilínea.</td>
+                <td><strong>Importante:</strong> cada solicitud se factura siempre con el SKU <strong>Pro</strong>.</td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">lookup_weather</code></td>
+                <td>Clima actual, historial 24h, previsión horaria/diaria (10 días), calidad del aire y polen.</td>
+                <td>Previsión de polen (hasta 5 días) e historial de calidad del aire (hasta 30 días) requieren Pro.</td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">compute_routes</code></td>
+                <td>Calcula distancia, duración y <code class="inline-code">retrieval_token</code> entre origen y destino.</td>
+                <td>No ofrece navegación GPS paso a paso. Tráfico en tiempo real requiere Pro.</td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">resolve_names</code></td>
+                <td>Convierte nombres o direcciones ambiguas en entidades concretas con Place ID.</td>
+                <td>Ideal para normalizar localidades antes de otras consultas.</td>
+              </tr>
+              <tr>
+                <td><code class="inline-code">resolve_maps_urls</code></td>
+                <td>Convierte enlaces normales o abreviados de Google Maps en entidades de lugar.</td>
+                <td>Extrae metadatos estructurados a partir de URLs compartidas.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p><strong>Encadenamiento de herramientas:</strong> Si preguntas <em>«Voy de Valencia a Benidorm, ¿cuánto tardaré y qué talleres de bicicletas hay por el camino?»</em>, el agente ejecuta primero <code class="inline-code">compute_routes</code>, obtiene un <code class="inline-code">retrieval_token</code> y después llama a <code class="inline-code">search_along_route</code>.</p>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">18. Essentials y Pro: funciones, cuotas y precios</h2>
+        <p>No son dos servidores distintos ni requieren dos claves API. La facturación depende de las capacidades solicitadas en cada llamada:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Capacidad</th>
+                <th>SKU Essentials</th>
+                <th>SKU Pro</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Búsqueda de lugares</td>
+                <td>Hasta 5 lugares</td>
+                <td>Hasta 10 lugares</td>
+              </tr>
+              <tr>
+                <td>Detalles ampliados de lugares</td>
+                <td>No</td>
+                <td>Sí (opiniones, ambiente, platos)</td>
+              </tr>
+              <tr>
+                <td>Búsqueda a lo largo de ruta</td>
+                <td>No</td>
+                <td>Sí (<code class="inline-code">search_along_route</code>)</td>
+              </tr>
+              <tr>
+                <td>Ruta con tráfico en tiempo real</td>
+                <td>No</td>
+                <td>Sí</td>
+              </tr>
+              <tr>
+                <td>Puntos intermedios en ruta</td>
+                <td>Hasta 10</td>
+                <td>Hasta 25</td>
+              </tr>
+              <tr>
+                <td>Clima y calidad del aire actuales/previstos</td>
+                <td>Sí</td>
+                <td>Sí</td>
+              </tr>
+              <tr>
+                <td>Historial de calidad del aire</td>
+                <td>No</td>
+                <td>Hasta 30 días</td>
+              </tr>
+              <tr>
+                <td>Previsión de polen</td>
+                <td>No</td>
+                <td>Hasta 5 días</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Cuotas mensuales sin cargo y precios publicados (13/12/2026)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Solicitudes mensuales sin cargo</th>
+                <th>Precio posterior publicado</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Essentials</strong></td>
+                <td>10.000</td>
+                <td>7 USD por cada 1.000</td>
+              </tr>
+              <tr>
+                <td><strong>Pro</strong></td>
+                <td>5.000</td>
+                <td>14 USD por cada 1.000</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p><em>Nota:</em> Verifica siempre la tabla oficial antes de lanzar en producción, ya que las tarifas y cuotas pueden actualizarse.</p>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 5: CONFIGURACIÓN AVANZADA Y ADK
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-5" data-t="Configuración Avanzada y ADK">
+      <div class="card">
+        <h2 class="section-heading">19 y 20. Control de herramientas y configuración por settings.json</h2>
+        <p>Puedes restringir herramientas en Gemini CLI (por ejemplo permitir <code class="inline-code">search_places</code>, <code class="inline-code">compute_routes</code> y <code class="inline-code">resolve_names</code>, y excluir <code class="inline-code">search_along_route</code> para evitar costes Pro).</p>
+
+        <h3>Estructura en settings.json (Streamable HTTP)</h3>
+        <p>En Gemini CLI se utiliza la clave <code class="inline-code">httpUrl</code> para servidores Streamable HTTP (no <code class="inline-code">url</code> que corresponde a SSE, ni <code class="inline-code">command</code> que corresponde a procesos locales <code class="inline-code">stdio</code>):</p>
+
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">JSON — settings.json (mcpServers)</span>
+            <button class="copy-btn" data-copy='{&#10;  "mcpServers": {&#10;    "maps-experience-agent-tools-mcp": {&#10;      "httpUrl": "https://mapstools.googleapis.com/mcp",&#10;      "headers": {&#10;        "X-Goog-Api-Key": "TU_CLAVE_API"&#10;      }&#10;    }&#10;  }&#10;}'>📋 Copiar</button>
+          </div>
+          <pre>{
+  "mcpServers": {
+    "maps-experience-agent-tools-mcp": {
+      "httpUrl": "https://mapstools.googleapis.com/mcp",
+      "headers": {
+        "X-Goog-Api-Key": "TU_CLAVE_API"
+      }
+    }
+  }
+}</pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">21 y 23. Autenticación OAuth 2.0 y otros clientes LLM</h2>
+        <p>Para aplicaciones multiusuario que requieren consentimiento y gestión de tokens en lugar de clave API, Google admite OAuth 2.0 con el alcance (scope) oficial:</p>
+
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Scope OAuth 2.0 Oficial</span>
+            <button class="copy-btn" data-copy="https://www.googleapis.com/auth/maps-platform.mapstools">📋 Copiar</button>
+          </div>
+          <pre>https://www.googleapis.com/auth/maps-platform.mapstools</pre>
+        </div>
+
+        <p><strong>Adaptación a otros clientes LLM:</strong> Cualquier cliente compatible con MCP remoto, transporte <strong>Streamable HTTP</strong> y cabeceras HTTP personalizadas (<code class="inline-code">X-Goog-Api-Key</code>) puede conectarse a <code class="inline-code">https://mapstools.googleapis.com/mcp</code>.</p>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">22. Crear un agente propio con Google ADK y Python</h2>
+        <p><strong>Google ADK</strong> (<em>Agent Development Kit</em>) permite construir agentes programados en Python conectando <code class="inline-code">McpToolset</code> mediante <code class="inline-code">StreamableHTTPConnectionParams</code>.</p>
+
+        <h3>Paso 1: Entorno virtual e instalación</h3>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">PowerShell — Preparar proyecto Python ADK</span>
+            <button class="copy-btn" data-copy="mkdir maps-agent&#10;cd maps-agent&#10;python -m venv .venv&#10;.\.venv\Scripts\Activate.ps1&#10;pip install google-adk">📋 Copiar</button>
+          </div>
+          <pre>mkdir maps-agent
+cd maps-agent
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install google-adk</pre>
+        </div>
+
+        <h3>Paso 2: Código completo de agent.py</h3>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Python — agent.py</span>
+            <button class="copy-btn" data-copy='import os&#10;&#10;from google.adk.agents.llm_agent import Agent&#10;from google.adk.tools.mcp_tool import McpToolset&#10;from google.adk.tools.mcp_tool.mcp_session_manager import (&#10;    StreamableHTTPConnectionParams&#10;)&#10;&#10;GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY")&#10;&#10;if not GOOGLE_MAPS_API_KEY:&#10;    raise RuntimeError(&#10;        "No se ha configurado GOOGLE_MAPS_API_KEY"&#10;    )&#10;&#10;root_agent = Agent(&#10;    model="gemini-flash-latest",&#10;    name="maps_assistant",&#10;    description="Asistente que consulta herramientas de Google Maps.",&#10;    instruction=(&#10;        "Ayuda al usuario con consultas geográficas. "&#10;        "Utiliza las herramientas de Google Maps cuando "&#10;        "necesites información actualizada."&#10;    ),&#10;    tools=[&#10;        McpToolset(&#10;            connection_params=StreamableHTTPConnectionParams(&#10;                url="https://mapstools.googleapis.com/mcp",&#10;                headers={&#10;                    "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,&#10;                    "Content-Type": "application/json",&#10;                    "Accept": "application/json, text/event-stream"&#10;                }&#10;            )&#10;        )&#10;    ]&#10;)'>📋 Copiar</button>
+          </div>
+          <pre>import os
+
+from google.adk.agents.llm_agent import Agent
+from google.adk.tools.mcp_tool import McpToolset
+from google.adk.tools.mcp_tool.mcp_session_manager import (
+    StreamableHTTPConnectionParams
+)
+
+GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY")
+
+if not GOOGLE_MAPS_API_KEY:
+    raise RuntimeError(
+        "No se ha configurado GOOGLE_MAPS_API_KEY"
+    )
+
+root_agent = Agent(
+    model="gemini-flash-latest",
+    name="maps_assistant",
+    description="Asistente que consulta herramientas de Google Maps.",
+    instruction=(
+        "Ayuda al usuario con consultas geográficas. "
+        "Utiliza las herramientas de Google Maps cuando "
+        "necesites información actualizada."
+    ),
+    tools=[
+        McpToolset(
+            connection_params=StreamableHTTPConnectionParams(
+                url="https://mapstools.googleapis.com/mcp",
+                headers={
+                    "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY,
+                    "Content-Type": "application/json",
+                    "Accept": "application/json, text/event-stream"
+                }
+            )
+        )
+    ]
+)</pre>
+        </div>
+
+        <h3>Paso 3: Archivo __init__.py y ejecución web</h3>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Python — __init__.py</span>
+            <button class="copy-btn" data-copy="from . import agent">📋 Copiar</button>
+          </div>
+          <pre>from . import agent</pre>
+        </div>
+
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">PowerShell — Variable de entorno y arranque</span>
+            <button class="copy-btn" data-copy='$env:GOOGLE_MAPS_API_KEY="TU_CLAVE_API"&#10;adk web'>📋 Copiar</button>
+          </div>
+          <pre>$env:GOOGLE_MAPS_API_KEY="TU_CLAVE_API"
+adk web</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 6: SEGURIDAD Y ATRIBUCIÓN
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-6" data-t="Seguridad y Atribución">
+      <div class="card">
+        <h2 class="section-heading">24. Seguridad, privacidad y condiciones de uso</h2>
+        <div class="callout warning">
+          <strong>Prohibición de entrenamiento:</strong> Google establece que eres responsable de garantizar que el contenido de Google Maps <strong>no se utilice para entrenar o mejorar ningún modelo LLM</strong>, ni se almacene en caché de forma no permitida.
+        </div>
+        <ul>
+          <li><strong>Protección de credenciales:</strong> Nunca subas tu clave API a GitHub, no la compartas en mensajes ni capturas, restríngela a la API exacta y rótala inmediatamente si sospechas exposición.</li>
+          <li><strong>Verificación de datos:</strong> El LLM redacta una respuesta en lenguaje natural a partir del JSON recibido, pero puede omitir o resumir detalles. Verifica horarios, direcciones y distancias críticas.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">25. Atribución obligatoria de las fuentes de Google Maps</h2>
+        <p>Google exige mostrar las fuentes de Google Maps de forma visible inmediatamente después del contenido fundamentado, utilizando los metadatos reales devueltos por la herramienta (<code class="inline-code">place</code>, <code class="inline-code">id</code>, <code class="inline-code">location</code>, <code class="inline-code">googleMapsLinks.placeUrl</code>, <code class="inline-code">googleMapsLinks.reviewsUrl</code> y <code class="inline-code">attribution</code>).</p>
+
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Formato correcto de presentación de fuentes</span>
+            <button class="copy-btn" data-copy="He encontrado estos talleres:&#10;&#10;1. Taller A&#10;   Fuente: Google Maps — enlace al lugar (googleMapsLinks.placeUrl).&#10;&#10;2. Taller B&#10;   Fuente: Google Maps — enlace al lugar (googleMapsLinks.placeUrl).">📋 Copiar</button>
+          </div>
+          <pre>He encontrado estos talleres:
+
+1. Taller A
+   Fuente: Google Maps — enlace al lugar (googleMapsLinks.placeUrl).
+
+2. Taller B
+   Fuente: Google Maps — enlace al lugar (googleMapsLinks.placeUrl).</pre>
+        </div>
+
+        <p><strong>Interfaces de voz:</strong> Si el agente opera por voz, debe mostrarse una interfaz complementaria con las fuentes, informar que se incluye contenido de Google Maps, mantener una explicación persistente y responder con precisión si el usuario pregunta por la procedencia de los datos.</p>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 7: PROMPTS (TODOS LOS PROMPTS REUNIDOS + DESCRIPCIÓN)
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-7" data-t="Prompts">
+      <div class="card">
+        <h2 class="section-heading">Biblioteca Completa de Prompts del Tutorial</h2>
+        <p>Aquí tienes reunidos <strong>todos los prompts e instrucciones para el LLM</strong> empleados a lo largo del tutorial, junto con una breve descripción de dónde y para qué se emplean.</p>
+
+        <h3>1. Prompt de prueba: Búsqueda de lugares en Mountain View</h3>
+        <p><strong>Dónde se emplea:</strong> Capítulo 16 (Prueba 1 — Primeras consultas en Gemini CLI). Sirve para comprobar que el LLM invoca <code class="inline-code">search_places</code> correctamente.</p>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Prompt — search_places (Ejemplo oficial)</span>
+            <button class="copy-btn" data-copy="Recomiéndame algunos restaurantes en Mountain View.">📋 Copiar</button>
+          </div>
+          <pre>Recomiéndame algunos restaurantes en Mountain View.</pre>
+        </div>
+
+        <h3>2. Prompt de prueba: Búsqueda de talleres de bicicletas eléctricas</h3>
+        <p><strong>Dónde se emplea:</strong> Capítulo 16 (Prueba 2) y Capítulo 28 (Ejercicio 3). Valida la localización de negocios especializados en España mediante <code class="inline-code">search_places</code>.</p>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Prompt — search_places (Negocios locales)</span>
+            <button class="copy-btn" data-copy="Busca talleres de bicicletas eléctricas en Valencia, España.">📋 Copiar</button>
+          </div>
+          <pre>Busca talleres de bicicletas eléctricas en Valencia, España.</pre>
+        </div>
+
+        <h3>3. Prompt de prueba: Cálculo de ruta entre localidades</h3>
+        <p><strong>Dónde se emplea:</strong> Capítulo 16 (Prueba 3) y Capítulo 28 (Ejercicio 5). Activa <code class="inline-code">compute_routes</code> para obtener distancia y duración estimada.</p>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Prompt — compute_routes</span>
+            <button class="copy-btn" data-copy="Calcula una ruta en coche desde Valencia hasta Benidorm.">📋 Copiar</button>
+          </div>
+          <pre>Calcula una ruta en coche desde Valencia hasta Benidorm.</pre>
+        </div>
+
+        <h3>4. Prompt de prueba: Consulta meteorológica actual</h3>
+        <p><strong>Dónde se emplea:</strong> Capítulo 16 (Prueba 4) y Capítulo 28 (Ejercicio 4). Invoca <code class="inline-code">lookup_weather</code> para consultar el tiempo atmosférico.</p>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Prompt — lookup_weather</span>
+            <button class="copy-btn" data-copy="Consulta el tiempo actual en Alborache, Valencia.">📋 Copiar</button>
+          </div>
+          <pre>Consulta el tiempo actual en Alborache, Valencia.</pre>
+        </div>
+
+        <h3>5. Prompt de prueba: Resolución de nombre e identificador de lugar</h3>
+        <p><strong>Dónde se emplea:</strong> Capítulo 16 (Prueba 5) y Capítulo 28 (Ejercicio 6). Utiliza <code class="inline-code">resolve_names</code> para convertir texto en un Place ID oficial.</p>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Prompt — resolve_names</span>
+            <button class="copy-btn" data-copy="Resuelve el nombre Alborache, Valencia, España y obtén su identificador de lugar.">📋 Copiar</button>
+          </div>
+          <pre>Resuelve el nombre Alborache, Valencia, España y obtén su identificador de lugar.</pre>
+        </div>
+
+        <h3>6. Prompt de encadenamiento de múltiples herramientas</h3>
+        <p><strong>Dónde se emplea:</strong> Capítulo 17.1 (Orquestación de herramientas). Demuestra cómo el agente encadena <code class="inline-code">compute_routes</code> y <code class="inline-code">search_along_route</code>.</p>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Prompt — Encadenamiento compute_routes + search_along_route</span>
+            <button class="copy-btn" data-copy="Voy a viajar desde Valencia a Benidorm. Quiero saber cuánto tardaré y qué talleres de bicicletas hay por el camino.">📋 Copiar</button>
+          </div>
+          <pre>Voy a viajar desde Valencia a Benidorm. Quiero saber cuánto tardaré y qué talleres de bicicletas hay por el camino.</pre>
+        </div>
+
+        <h3>7. Prompt para forzar el uso del servidor MCP frente a memoria interna</h3>
+        <p><strong>Dónde se emplea:</strong> Capítulo 16.1 (Verificación de ejecución real de herramientas) y Capítulo 26 (Solución al Error 7).</p>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Prompt de Sistema / Instrucción explícita MCP</span>
+            <button class="copy-btn" data-copy="Utiliza la herramienta search_places del servidor maps-experience-agent-tools-mcp para consultar información actualizada. No respondas solamente con tus conocimientos internos.">📋 Copiar</button>
+          </div>
+          <pre>Utiliza la herramienta search_places del servidor maps-experience-agent-tools-mcp para consultar información actualizada. No respondas solamente con tus conocimientos internos.</pre>
+        </div>
+
+        <h3>8. Prompt de control de costes (Restricción a SKU Essentials)</h3>
+        <p><strong>Dónde se emplea:</strong> Capítulo 18.4 (Control de gasto Pro) y Capítulo 28 (Ejercicio 8). Evita que el agente active funciones facturadas en Pro sin autorización explícita.</p>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">Prompt de Gobernanza de Costes Essentials</span>
+            <button class="copy-btn" data-copy="Utiliza las opciones Essentials siempre que sean suficientes.&#10;&#10;No solicites detalles ampliados de lugares salvo que el usuario pregunte expresamente por opiniones, menús o ambiente.&#10;&#10;No utilices búsqueda a lo largo de rutas salvo que el usuario la solicite.&#10;&#10;No solicites tráfico en tiempo real salvo que el usuario pregunte por la duración actual del viaje.">📋 Copiar</button>
+          </div>
+          <pre>Utiliza las opciones Essentials siempre que sean suficientes.
+
+No solicites detalles ampliados de lugares salvo que el usuario pregunte expresamente por opiniones, menús o ambiente.
+
+No utilices búsqueda a lo largo de rutas salvo que el usuario la solicite.
+
+No solicites tráfico en tiempo real salvo que el usuario pregunte por la duración actual del viaje.</pre>
+        </div>
+
+        <h3>9. Instrucción de sistema para agente propio en Google ADK</h3>
+        <p><strong>Dónde se emplea:</strong> Capítulo 22.3 (Parámetro <code class="inline-code">instruction</code> dentro de <code class="inline-code">agent.py</code> en Python ADK).</p>
+        <div class="code-wrapper">
+          <div class="code-header">
+            <span class="code-lang">System Instruction — Google ADK</span>
+            <button class="copy-btn" data-copy="Ayuda al usuario con consultas geográficas. Utiliza las herramientas de Google Maps cuando necesites información actualizada.">📋 Copiar</button>
+          </div>
+          <pre>Ayuda al usuario con consultas geográficas. Utiliza las herramientas de Google Maps cuando necesites información actualizada.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 8: 10 CASOS PRÁCTICOS
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-8" data-t="10 Casos Prácticos">
+      <div class="card">
+        <h2 class="section-heading">10 Casos Prácticos Aplicados</h2>
+        <p>Escenarios reales construidos íntegramente sobre las seis herramientas de <em>Google Maps Experience Agent Tools</em>:</p>
+
+        <details class="accordion-item">
+          <summary>Caso 1: Localizador de talleres de bicicletas eléctricas en Alborache</summary>
+          <div class="accordion-body">
+            <p><strong>Herramienta:</strong> <code class="inline-code">search_places</code> (SKU Essentials, máx. 5 resultados).</p>
+            <p><strong>Flujo:</strong> El usuario consulta talleres cercanos a Alborache; el agente devuelve nombres, ubicaciones y enlaces <code class="inline-code">googleMapsLinks.placeUrl</code> con atribución oficial.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Caso 2: Buscador de restaurantes abiertos en Benidorm</summary>
+          <div class="accordion-body">
+            <p><strong>Herramienta:</strong> <code class="inline-code">search_places</code>.</p>
+            <p><strong>Flujo:</strong> Filtra establecimientos operativos en el momento de la consulta y presenta enlaces verificables a su ficha en Google Maps.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Caso 3: Planificación de desplazamiento Alborache — Valencia</summary>
+          <div class="accordion-body">
+            <p><strong>Herramienta:</strong> <code class="inline-code">compute_routes</code> (Essentials sin tráfico en tiempo real).</p>
+            <p><strong>Flujo:</strong> Calcula distancia total y tiempo estimado de viaje aclarando que no sustituye a un navegador GPS giro a giro.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Caso 4: Previsión meteorológica de 10 días para eventos en Benidorm</summary>
+          <div class="accordion-body">
+            <p><strong>Herramienta:</strong> <code class="inline-code">lookup_weather</code> (SKU Essentials).</p>
+            <p><strong>Flujo:</strong> Consulta previsión diaria hasta 10 días y condiciones actuales sin activar sobrecostes Pro.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Caso 5: Paradas de cafeterías y talleres a lo largo de la ruta Valencia — Benidorm</summary>
+          <div class="accordion-body">
+            <p><strong>Herramientas:</strong> <code class="inline-code">compute_routes</code> + <code class="inline-code">search_along_route</code> (SKU Pro).</p>
+            <p><strong>Flujo:</strong> Obtiene el <code class="inline-code">retrieval_token</code> de la ruta y localiza negocios próximos al trazado del viaje.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Caso 6: Normalización de direcciones ambiguas en bases de datos</summary>
+          <div class="accordion-body">
+            <p><strong>Herramienta:</strong> <code class="inline-code">resolve_names</code>.</p>
+            <p><strong>Flujo:</strong> Convierte cadenas de texto como «Alborache, Valencia, España» en identificadores únicos <code class="inline-code">Place ID</code>.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Caso 7: Extracción de datos estructurados desde enlaces compartidos de Maps</summary>
+          <div class="accordion-body">
+            <p><strong>Herramienta:</strong> <code class="inline-code">resolve_maps_urls</code>.</p>
+            <p><strong>Flujo:</strong> Un usuario pega una URL de Google Maps y el agente identifica la entidad exacta, coordenadas y enlaces oficiales.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Caso 8: Monitorización ambiental y alerta de polen para deportistas</summary>
+          <div class="accordion-body">
+            <p><strong>Herramienta:</strong> <code class="inline-code">lookup_weather</code> (SKU Pro para polen hasta 5 días e historial calidad del aire hasta 30 días).</p>
+            <p><strong>Flujo:</strong> Evalúa niveles de polen y calidad del aire antes de rutas ciclistas.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Caso 9: Asistente turístico con opiniones y ambiente destacado</summary>
+          <div class="accordion-body">
+            <p><strong>Herramienta:</strong> <code class="inline-code">search_places</code> (SKU Pro con detalles ampliados).</p>
+            <p><strong>Flujo:</strong> Recupera hasta 10 lugares con detalles ampliados y muestra tanto <code class="inline-code">placeUrl</code> como <code class="inline-code">reviewsUrl</code>.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Caso 10: Despliegue de agente corporativo multiusuario con OAuth 2.0 y ADK</summary>
+          <div class="accordion-body">
+            <p><strong>Tecnologías:</strong> Python + Google ADK (<code class="inline-code">McpToolset</code>) + OAuth (<code class="inline-code">maps-platform.mapstools</code>).</p>
+            <p><strong>Flujo:</strong> Autentica cada usuario mediante consentimiento OAuth en lugar de compartir una única clave API estática.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 9: 10 PROYECTOS
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-9" data-t="10 Proyectos">
+      <div class="card">
+        <h2 class="section-heading">10 Proyectos Construibles con este Tutorial</h2>
+        <p>Ideas de productos y asistentes listos para construir aplicando exactamente la arquitectura enseñada:</p>
+
+        <details class="accordion-item">
+          <summary>Proyecto 1: Asistente Ciclista Rural (Talleres, Repuestos y Clima)</summary>
+          <div class="accordion-body">
+            <p>Basado en el Ejercicio 9 del tutorial: integra <code class="inline-code">search_places</code>, <code class="inline-code">compute_routes</code> y <code class="inline-code">lookup_weather</code> para asistir a ciclistas en rutas entre localidades.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Proyecto 2: Bot de Terminal para Planificación Logística (Essentials-Only)</summary>
+          <div class="accordion-body">
+            <p>Configuración de Gemini CLI con lista blanca de herramientas (<code class="inline-code">compute_routes</code> y <code class="inline-code">resolve_names</code>) y bloqueo de <code class="inline-code">search_along_route</code> para operar dentro de las 10.000 peticiones gratuitas mensuales.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Proyecto 3: Microservicio Web con Google ADK (<code class="inline-code">adk web</code>)</summary>
+          <div class="accordion-body">
+            <p>Implementación del agente Python <code class="inline-code">maps_assistant</code> con interfaz web local para equipos de atención al cliente que necesitan verificar ubicaciones y distancias.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Proyecto 4: Validador Automático de Enlaces de Google Maps en CRM</summary>
+          <div class="accordion-body">
+            <p>Agente especializado en <code class="inline-code">resolve_maps_urls</code> y <code class="inline-code">resolve_names</code> que limpia fichas de clientes y guarda su <code class="inline-code">placeUrl</code> oficial.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Proyecto 5: Planificador de Paradas en Carretera para Flotas</summary>
+          <div class="accordion-body">
+            <p>Encadena <code class="inline-code">compute_routes</code> con <code class="inline-code">search_along_route</code> para sugerir áreas de servicio, restaurantes y talleres en trayectos interurbanos.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Proyecto 6: Guía Gastronómico Local con Atribución Automatizada</summary>
+          <div class="accordion-body">
+            <p>Agente que consulta <code class="inline-code">search_places</code> y formatea cada recomendación incluyendo obligatoriamente la fuente de Google Maps y enlace a reseñas.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Proyecto 7: Panel Meteorológico y Ambiental para Organizadores de Eventos</summary>
+          <div class="accordion-body">
+            <p>Explota <code class="inline-code">lookup_weather</code> para combinar pronóstico a 10 días, calidad del aire e índice de polen en sedes al aire libre.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Proyecto 8: Puente Multi-LLM con Clientes MCP de Escritorio</summary>
+          <div class="accordion-body">
+            <p>Conexión del mismo servidor <code class="inline-code">https://mapstools.googleapis.com/mcp</code> en distintos clientes compatibles con Streamable HTTP y cabeceras personalizadas.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Proyecto 9: Asistente Multimodelo con Control Estricto de Presupuesto</summary>
+          <div class="accordion-body">
+            <p>Combina restricciones en <code class="inline-code">settings.json</code>, alertas de Google Cloud Billing y prompts de gobernanza Essentials para entornos educativos.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item">
+          <summary>Proyecto 10: Aplicación Comercial SaaS con OAuth 2.0 y Cumplimiento Legal</summary>
+          <div class="accordion-body">
+            <p>Arquitectura completa lista para producción: flujo OAuth 2.0, aislamiento de datos sin entrenamiento de LLM, caché conforme a términos y atribución visible.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 10: PRÁCTICA Y CHECKLIST
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-10" data-t="Práctica y Checklist">
+      <div class="card">
+        <h2 class="section-heading">28. Los 9 Ejercicios Prácticos Guiados</h2>
+        <p>Realiza estos ejercicios en orden sin saltar al siguiente hasta comprender el anterior:</p>
+
+        <ol>
+          <li><strong>Ejercicio 1 — Comprobar el entorno:</strong> Ejecuta <code class="inline-code">node --version</code>, <code class="inline-code">npm --version</code> y <code class="inline-code">gemini --version</code> en PowerShell.</li>
+          <li><strong>Ejercicio 2 — Comprobar MCP:</strong> Inicia <code class="inline-code">gemini</code> y ejecuta <code class="inline-code">/mcp list</code> hasta confirmar <code class="inline-code">Ready (6 tools)</code>.</li>
+          <li><strong>Ejercicio 3 — Buscar lugares:</strong> Pide «Busca talleres de bicicletas en Valencia.» (<code class="inline-code">search_places</code>).</li>
+          <li><strong>Ejercicio 4 — Consultar el tiempo:</strong> Pide «Consulta el tiempo actual en Alborache.» (<code class="inline-code">lookup_weather</code>).</li>
+          <li><strong>Ejercicio 5 — Calcular una ruta:</strong> Pide «Calcula una ruta en coche entre Valencia y Benidorm.» (<code class="inline-code">compute_routes</code>).</li>
+          <li><strong>Ejercicio 6 — Resolver un nombre:</strong> Pide «Resuelve el nombre Alborache, Valencia, España.» (<code class="inline-code">resolve_names</code>).</li>
+          <li><strong>Ejercicio 7 — Comprender los costes:</strong> Compara una búsqueda de 5 lugares (Essentials) frente a 8 lugares (Pro) analizando la documentación sin generar gasto innecesario.</li>
+          <li><strong>Ejercicio 8 — Controlar al agente:</strong> Aplica el prompt de gobernanza Essentials de la pestaña <strong>Prompts</strong>.</li>
+          <li><strong>Ejercicio 9 — Diseñar un caso de uso:</strong> Define qué herramientas necesita una app de talleres de bicicletas, repuestos, restaurantes, alojamientos y rutas entre localidades.</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <h2 class="section-heading">29. Lista de Comprobación Final Interactiva</h2>
+        <p>Tu progreso se guarda automáticamente en este dispositivo (<code class="inline-code">localStorage</code>):</p>
+        <div class="progress-pill" id="checklist-progress-badge">Progreso: 0 / 19 completados (0%)</div>
+        <button class="util-btn" id="reset-checklist-btn" style="margin-bottom:14px;min-height:36px;">↺ Reiniciar lista</button>
+
+        <div id="interactive-checklist-container"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 11: 33 PREGUNTAS (Q&A) — ANTES DE ERRORES, ORDENADAS POR NIVEL
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-11" data-t="33 Preguntas (Q&A)">
+      <div class="card">
+        <h2 class="section-heading">30. 33 Preguntas y Respuestas por Nivel de Dificultad</h2>
+        <p>Las preguntas están ordenadas progresivamente por nivel de dificultad. Por defecto todas las respuestas permanecen plegadas para facilitar el autodiagnóstico.</p>
+
+        <div class="qa-controls">
+          <button class="btn-primary" id="expand-all-qa-btn">+ Desplegar todas respuestas</button>
+          <button class="btn-secondary" id="collapse-all-qa-btn">- Plegar todas las respuestas</button>
+        </div>
+
+        <!-- NIVEL 1 -->
+        <h3>Nivel 1 — Principiante absoluto (1–11)</h3>
+
+        <details class="accordion-item qa-item">
+          <summary>1. ¿Qué es un LLM?</summary>
+          <div class="accordion-body">Es un modelo grande de lenguaje capaz de interpretar y generar texto. Gemini y GPT son ejemplos de modelos de este tipo.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>2. ¿Qué es un agente de IA?</summary>
+          <div class="accordion-body">Es un sistema que utiliza un modelo de IA y puede recurrir a herramientas externas para realizar tareas.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>3. ¿Qué es una API?</summary>
+          <div class="accordion-body">Es una interfaz que permite que dos programas intercambien información siguiendo unas reglas definidas.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>4. ¿Qué significa MCP?</summary>
+          <div class="accordion-body">Model Context Protocol. Es un protocolo que permite a aplicaciones de IA descubrir y utilizar herramientas externas mediante una estructura común.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>5. ¿MCP es una inteligencia artificial?</summary>
+          <div class="accordion-body">No. MCP es un protocolo de comunicación. El modelo de IA es quien interpreta la petición y decide qué herramienta utilizar.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>6. ¿Qué es un servidor MCP?</summary>
+          <div class="accordion-body">Es un servicio que expone herramientas para que puedan ser utilizadas por clientes compatibles con MCP.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>7. ¿Qué es un cliente MCP?</summary>
+          <div class="accordion-body">Es la aplicación que se conecta al servidor MCP y permite que el modelo utilice sus herramientas.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>8. ¿Qué es Google Cloud?</summary>
+          <div class="accordion-body">Es la plataforma de servicios en la nube de Google. Permite administrar proyectos, APIs, credenciales, facturación y otros recursos.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>9. ¿Qué es Google Maps Experience Agent Tools?</summary>
+          <div class="accordion-body">Es un servicio de Google Maps Platform que proporciona herramientas geográficas para aplicaciones de IA mediante MCP y REST.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>10. ¿Necesito instalar el servidor MCP de Google en mi ordenador?</summary>
+          <div class="accordion-body">No. Google ofrece un servidor remoto. Instalas o utilizas un cliente compatible, como Gemini CLI, y lo conectas a ese servidor.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>11. ¿Qué dirección tiene el servidor MCP?</summary>
+          <div class="accordion-body">La dirección oficial es: <code class="inline-code">https://mapstools.googleapis.com/mcp</code></div>
+        </details>
+
+        <!-- NIVEL 2 -->
+        <h3>Nivel 2 — Comprensión operativa e Intermedia (12–29)</h3>
+
+        <details class="accordion-item qa-item">
+          <summary>12. ¿Qué función tiene Gemini CLI?</summary>
+          <div class="accordion-body">Es una aplicación de terminal que permite utilizar modelos Gemini y conectarlos a herramientas externas mediante MCP.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>13. ¿Por qué necesitamos una clave API?</summary>
+          <div class="accordion-body">Para autenticar las solicitudes ante el servicio de Google Maps y asociarlas al proyecto correspondiente para el seguimiento de consumo y cuotas.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>14. ¿Qué es X-Goog-Api-Key?</summary>
+          <div class="accordion-body">Es el nombre de la cabecera HTTP en la que se envía la clave API para autenticar las solicitudes al servidor MCP.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>15. ¿Qué es Streamable HTTP?</summary>
+          <div class="accordion-body">Es el transporte MCP utilizado por el servidor de Google. Permite intercambiar mensajes mediante HTTP con soporte para transmisión de respuestas.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>16. ¿Qué significa gemini mcp add?</summary>
+          <div class="accordion-body">Es el comando de Gemini CLI que permite registrar un servidor MCP para utilizarlo desde el cliente.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>17. ¿Qué significa -s user?</summary>
+          <div class="accordion-body">Indica que la configuración se guarda en el ámbito del usuario, en lugar de limitarla a un proyecto concreto de trabajo.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>18. ¿Para qué sirve /mcp list?</summary>
+          <div class="accordion-body">Permite comprobar los servidores MCP configurados, su estado y las herramientas que han sido descubiertas.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>19. ¿Cuáles son las seis herramientas de Google?</summary>
+          <div class="accordion-body"><code class="inline-code">search_places</code>, <code class="inline-code">search_along_route</code>, <code class="inline-code">lookup_weather</code>, <code class="inline-code">compute_routes</code>, <code class="inline-code">resolve_names</code> y <code class="inline-code">resolve_maps_urls</code>.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>20. ¿Qué herramienta sirve para buscar talleres o restaurantes?</summary>
+          <div class="accordion-body"><code class="inline-code">search_places</code>.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>21. ¿Qué herramienta sirve para calcular una ruta?</summary>
+          <div class="accordion-body"><code class="inline-code">compute_routes</code>.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>22. ¿Qué herramienta permite consultar el clima?</summary>
+          <div class="accordion-body"><code class="inline-code">lookup_weather</code>.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>23. [Intermedio] ¿Qué diferencia hay entre Essentials y Pro?</summary>
+          <div class="accordion-body">Essentials ofrece las funciones básicas de búsqueda de lugares, rutas y clima. Pro añade capacidades como detalles ampliados, búsqueda a lo largo de rutas, tráfico en tiempo real, más lugares por búsqueda, más puntos intermedios y determinadas consultas de polen e historial de calidad del aire.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>24. [Intermedio] ¿Necesito otra clave API para utilizar Pro?</summary>
+          <div class="accordion-body">No. Essentials y Pro utilizan el mismo servidor MCP, las mismas herramientas y las mismas credenciales. La facturación depende de las opciones utilizadas.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>25. [Intermedio] ¿Qué herramienta utiliza una búsqueda a lo largo de una ruta?</summary>
+          <div class="accordion-body"><code class="inline-code">search_along_route</code>. Cada solicitud de esta herramienta se factura con el SKU Pro.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>26. [Intermedio] ¿Qué diferencia hay entre resolve_names y resolve_maps_urls?</summary>
+          <div class="accordion-body"><code class="inline-code">resolve_names</code> convierte nombres o direcciones en entidades concretas de Google Maps. <code class="inline-code">resolve_maps_urls</code> interpreta enlaces de Google Maps para identificar los lugares correspondientes.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>27. [Intermedio] ¿Puedo controlar las herramientas que utiliza el LLM?</summary>
+          <div class="accordion-body">Sí. Puedes dar instrucciones al modelo y, si el cliente MCP lo permite, configurar listas de herramientas permitidas o excluidas y limitar determinadas opciones.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>28. [Intermedio] ¿Puedo utilizar otro modelo distinto de Gemini?</summary>
+          <div class="accordion-body">Sí, siempre que el cliente o framework sea compatible con el transporte y la autenticación necesarios y el modelo cumpla las condiciones de Google Maps Platform.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>29. [Intermedio] ¿Qué diferencia hay entre MCP y REST?</summary>
+          <div class="accordion-body">MCP proporciona un protocolo estandarizado para que un agente descubra y utilice herramientas. REST permite llamar directamente a los métodos HTTP de cada herramienta desde una aplicación programada. Ambos mecanismos pueden utilizar las mismas credenciales y están sujetos a las mismas reglas de facturación.</div>
+        </details>
+
+        <!-- NIVEL 3 -->
+        <h3>Nivel 3 — Avanzado y Arquitectura Comercial (30–33)</h3>
+
+        <details class="accordion-item qa-item">
+          <summary>30. ¿Qué diferencia hay entre una clave API y OAuth?</summary>
+          <div class="accordion-body">Una clave API identifica el proyecto utilizado para las solicitudes y permite asociar el consumo y las cuotas. OAuth utiliza un flujo de autorización y tokens de acceso asociados a permisos. La aplicación debe implementar correctamente el mecanismo elegido.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>31. ¿Cómo puede un agente realizar una tarea que requiere varias herramientas?</summary>
+          <div class="accordion-body">El modelo puede interpretar la petición, solicitar una primera herramienta, examinar su resultado y decidir que necesita una segunda. Por ejemplo, puede utilizar <code class="inline-code">compute_routes</code> para obtener una ruta y después <code class="inline-code">search_along_route</code> para localizar negocios próximos al recorrido.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>32. ¿Puedo utilizar los datos de Google Maps para entrenar mi propio modelo?</summary>
+          <div class="accordion-body">No debes hacerlo cuando ello implique utilizar contenido de Google Maps para entrenar o mejorar el LLM. Google exige cumplir sus condiciones de uso y establece restricciones sobre almacenamiento, caché y utilización de los datos. Debes revisar también las condiciones del proveedor del modelo.</div>
+        </details>
+
+        <details class="accordion-item qa-item">
+          <summary>33. ¿Qué debo hacer para construir una aplicación comercial basada en este sistema?</summary>
+          <div class="accordion-body">Debes diseñar la arquitectura del agente, seleccionar el LLM y el cliente MCP, configurar correctamente el proyecto y las credenciales, controlar las opciones Essentials/Pro, vigilar cuotas y facturación, proteger los datos, cumplir las condiciones de Google y mostrar las atribuciones de Maps exigidas. También debes probar el comportamiento real del agente y comprobar que las respuestas no inventan datos ni omiten fuentes.</div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 12: ERRORES
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-12" data-t="Errores">
+      <div class="card">
+        <h2 class="section-heading">26. Los 10 Errores Frecuentes y sus Soluciones</h2>
+
+        <details class="accordion-item" open>
+          <summary>Error 1. gemini no se reconoce en la terminal</summary>
+          <div class="accordion-body">
+            <p><strong>Causa:</strong> Gemini CLI no está instalado o Windows no encuentra su ruta global.</p>
+            <p><strong>Solución:</strong> Ejecuta <code class="inline-code">npm install -g @google/gemini-cli</code>, cierra PowerShell, vuelve a abrirlo y ejecuta <code class="inline-code">gemini --version</code>.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item" open>
+          <summary>Error 2. Node.js es demasiado antiguo</summary>
+          <div class="accordion-body">
+            <p><strong>Solución:</strong> Verifica <code class="inline-code">node --version</code>. Necesitas <strong>Node.js 20 o superior</strong> según los requisitos actuales de Gemini CLI.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item" open>
+          <summary>Error 3. El servidor MCP aparece como no disponible</summary>
+          <div class="accordion-body">
+            <p><strong>Solución:</strong> Verifica que la URL sea exactamente <code class="inline-code">https://mapstools.googleapis.com/mcp</code>, que el transporte sea HTTP (<code class="inline-code">-t http</code> / <code class="inline-code">httpUrl</code>) y que tengas conexión a Internet.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item" open>
+          <summary>Error 4. Error de autenticación</summary>
+          <div class="accordion-body">
+            <p><strong>Solución:</strong> Comprueba que la clave API no tenga errores ni espacios extra, que pertenezca al proyecto correcto y que las restricciones de clave permitan el servicio.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item" open>
+          <summary>Error 5. API no habilitada</summary>
+          <div class="accordion-body">
+            <p><strong>Solución:</strong> Entra en la Biblioteca de APIs de Google Cloud y confirma que <strong>Maps Experience Agent Tools</strong> está habilitada en el proyecto seleccionado.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item" open>
+          <summary>Error 6. Error de facturación</summary>
+          <div class="accordion-body">
+            <p><strong>Solución:</strong> Comprueba que el proyecto tenga una cuenta de facturación activa y vinculada.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item" open>
+          <summary>Error 7. Gemini responde, pero no utiliza herramientas</summary>
+          <div class="accordion-body">
+            <p><strong>Solución:</strong> Está respondiendo con conocimientos internos. Pide explícitamente que consulte el servidor <code class="inline-code">maps-experience-agent-tools-mcp</code> y verifica que aparezca la llamada a la herramienta.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item" open>
+          <summary>Error 8. No aparecen las seis herramientas en /mcp list</summary>
+          <div class="accordion-body">
+            <p><strong>Solución:</strong> Ejecuta <code class="inline-code">/mcp list</code>. Si no aparece <code class="inline-code">Ready (6 tools)</code>, revisa la cabecera <code class="inline-code">X-Goog-Api-Key</code>, URL y transporte.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item" open>
+          <summary>Error 9. La clave API está expuesta</summary>
+          <div class="accordion-body">
+            <p><strong>Solución:</strong> Revoca o rota la clave inmediatamente desde Google Cloud Console, crea una nueva y actualiza Gemini CLI. No basta con borrar el mensaje donde se publicó.</p>
+          </div>
+        </details>
+
+        <details class="accordion-item" open>
+          <summary>Error 10. Aparecen costes inesperados</summary>
+          <div class="accordion-body">
+            <p><strong>Solución:</strong> Revisa informes de facturación, el uso de <code class="inline-code">search_along_route</code> y opciones Pro. Recuerda que una alerta de presupuesto no detiene el consumo automáticamente.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 13: GLOSARIO
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-13" data-t="Glosario">
+      <div class="card">
+        <h2 class="section-heading">27. Glosario Técnico Oficial</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Término</th>
+                <th>Significado</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>API</strong></td><td>Interfaz para que dos programas se comuniquen</td></tr>
+              <tr><td><strong>API key</strong></td><td>Clave utilizada para identificar el proyecto en las solicitudes</td></tr>
+              <tr><td><strong>ADK</strong></td><td>Agent Development Kit, framework de agentes de Google</td></tr>
+              <tr><td><strong>Agente</strong></td><td>Sistema de IA que puede utilizar herramientas</td></tr>
+              <tr><td><strong>Cloud</strong></td><td>Infraestructura y servicios informáticos en la nube</td></tr>
+              <tr><td><strong>Endpoint</strong></td><td>Dirección de acceso a un servicio</td></tr>
+              <tr><td><strong>Essentials</strong></td><td>SKU básico de Maps Experience Agent Tools</td></tr>
+              <tr><td><strong>LLM</strong></td><td>Modelo grande de lenguaje</td></tr>
+              <tr><td><strong>MCP</strong></td><td>Model Context Protocol</td></tr>
+              <tr><td><strong>MCP Client</strong></td><td>Aplicación que se conecta a un servidor MCP</td></tr>
+              <tr><td><strong>MCP Server</strong></td><td>Servicio que expone herramientas MCP</td></tr>
+              <tr><td><strong>OAuth</strong></td><td>Sistema de autorización</td></tr>
+              <tr><td><strong>Pro</strong></td><td>SKU con funciones geográficas ampliadas</td></tr>
+              <tr><td><strong>REST</strong></td><td>Estilo de arquitectura para servicios web</td></tr>
+              <tr><td><strong>Streamable HTTP</strong></td><td>Transporte MCP basado en HTTP transmitible</td></tr>
+              <tr><td><strong>Tool</strong></td><td>Herramienta que puede ejecutar el agente</td></tr>
+              <tr><td><strong>Token</strong></td><td>Dato utilizado en distintos mecanismos de autenticación o recuperación</td></tr>
+              <tr><td><strong>SKU</strong></td><td>Unidad o categoría de producto utilizada para facturación</td></tr>
+              <tr><td><strong>settings.json</strong></td><td>Archivo de configuración de Gemini CLI</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 14: FUENTES (TODAS LAS URLS CON BOTÓN "ABRIR ENLACE EN NUEVA VENTANA")
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-14" data-t="Fuentes">
+      <div class="card">
+        <h2 class="section-heading">31. Fuentes y Enlaces Oficiales (25 Referencias)</h2>
+        <p>Todas las fuentes principales empleadas para elaborar este tutorial. Cada enlace dispone de su botón dedicado para abrirlo en una nueva ventana y copiar su URL exacta.</p>
+        <div id="official-sources-container"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         PESTAÑA 15: CRÉDITOS
+         ======================================================================== -->
+    <section class="tab-panel" id="tab-15" data-t="Créditos">
+      <div class="hero-card" style="text-align:center;">
+        <h2 style="color:#FFFFFF;font-size:1.65rem;margin-bottom:12px;">Créditos y Autoría</h2>
+
+        <!-- SVG Animado Compartido desde la misma plantilla única (Instancia 2) -->
+        <div class="hero-svg-wrapper" id="svg-host-credits"></div>
+
+        <p style="color:#FFD7D9;font-size:0.9rem;max-width:520px;margin:0 auto 18px;">
+          Representación vectorial animada de la arquitectura MCP: conexión mediante Streamable HTTP entre Gemini CLI / LLM y el servidor remoto de Google Maps Experience Agent Tools con sus seis herramientas geoespaciales.
+        </p>
+
+        <div style="padding:18px;border-radius:16px;background:rgba(31,16,8,0.65);border:1px solid #F99490;max-width:480px;margin:0 auto;">
+          <div style="font-size:clamp(1.75rem, 6vw, 2.4rem);font-weight:900;color:#FFFFFF;letter-spacing:0.04em;line-height:1.15;">
+            Rubén Sbarsky
+          </div>
+          <div style="font-size:1.05rem;font-weight:700;color:#F99490;margin-top:6px;">
+            Autor del tutorial
+          </div>
+          <hr style="border:0;border-top:1px solid rgba(255,215,217,0.25);margin:14px 0;">
+          <p style="font-size:0.88rem;color:#FFD7D9;margin-bottom:6px;">
+            <strong>Versión del producto:</strong> V001 (<code class="inline-code" style="background:#1F1008;color:#FFD7D9;">tutorial_google_maps_experience_agent_tools_MCP_V001.html</code>)
+          </p>
+          <p style="font-size:0.88rem;color:#FFD7D9;margin-bottom:6px;">
+            <strong>Fecha y hora de sincronización:</strong> 13/12/2026 — 22:08:15
+          </p>
+          <p style="font-size:0.84rem;color:#F8DDDC;margin-bottom:0;">
+            Idea fundamental: No instalamos Google Maps dentro de un LLM; conectamos el modelo a herramientas geográficas externas mediante el protocolo abierto MCP.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         NAVEGACIÓN INFERIOR ENTRE PESTAÑAS + FIRMA OBLIGATORIA EN TODAS LAS PESTAÑAS
+         ======================================================================== -->
+    <div class="tab-footer-nav no-print" id="bottom-tab-nav">
+      <button class="btn-secondary" id="prev-tab-btn">← Pestaña anterior</button>
+      <button class="btn-primary" id="next-tab-btn">Siguiente pestaña →</button>
+    </div>
+
+    <footer class="author-signature-box">
+      <div class="sig-name">RUBÉN SBARSKY</div>
+      <div class="sig-motto">VENI, VIDI, COGITAVI.</div>
+    </footer>
+  </main>
+
+  <!-- Botones Flotantes Movibles (INICIO y ARRIBA) -->
+  <button class="floating-draggable no-print" id="fab-home" aria-label="Ir a Inicio (arrastrable)" title="Ir a Inicio (puedes mover este botón)">🏠 INICIO</button>
+  <button class="floating-draggable no-print" id="fab-top" aria-label="Subir al comienzo de la pestaña actual (arrastrable)" title="Subir arriba (puedes mover este botón)">⬆ ARRIBA</button>
+
+  <!-- Notificación Toast accesible -->
+  <div id="toast-msg" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========================================================================
+         1. DATOS ESTRUCTURADOS (CHECKLIST Y 25 FUENTES OFICIALES)
+         ======================================================================== */
+      const CHECKLIST_ITEMS = [
+        "Comprendo qué es un LLM.",
+        "Comprendo qué es un agente.",
+        "Comprendo qué es MCP.",
+        "Comprendo la diferencia entre cliente y servidor MCP.",
+        "He creado un proyecto de Google Cloud.",
+        "He comprendido la facturación.",
+        "He habilitado Maps Experience Agent Tools.",
+        "He creado o seleccionado una credencial.",
+        "He protegido la clave API.",
+        "He instalado Gemini CLI.",
+        "He añadido el servidor MCP.",
+        "He comprobado /mcp list.",
+        "He visto las seis herramientas.",
+        "He realizado una búsqueda de lugares.",
+        "He consultado el clima.",
+        "He calculado una ruta.",
+        "Comprendo Essentials y Pro.",
+        "Comprendo la atribución de fuentes.",
+        "Comprendo las condiciones de uso de los datos de Maps."
+      ];
+
+      const OFFICIAL_SOURCES = [
+        { cat: "A. Google Maps Experience Agent Tools", num: 1, title: "Documentación principal: Maps Experience Agent Tools", url: "https://developers.google.com/maps/ai/maps-experience-agent-tools?hl=es-419" },
+        { cat: "A. Google Maps Experience Agent Tools", num: 2, title: "Configuración de LLM para utilizar el servidor MCP", url: "https://developers.google.com/maps/ai/maps-experience-agent-tools?hl=es-419" },
+        { cat: "A. Google Maps Experience Agent Tools", num: 3, title: "Llamar a las herramientas mediante REST", url: "https://developers.google.com/maps/ai/maps-experience-agent-tools?hl=es-419" },
+        { cat: "A. Google Maps Experience Agent Tools", num: 4, title: "Google Maps Platform: inicio y configuración", url: "https://developers.google.com/maps/get-started/" },
+        { cat: "A. Google Maps Experience Agent Tools", num: 5, title: "Herramientas de agentes de Maps Experience: precios y capacidades", url: "https://developers.google.com/maps/ai/maps-experience-agent-tools?hl=es-419" },
+        { cat: "B. Google Cloud", num: 6, title: "Google Cloud Console", url: "https://console.cloud.google.com/" },
+        { cat: "B. Google Cloud", num: 7, title: "Biblioteca de APIs", url: "https://console.cloud.google.com/apis/library" },
+        { cat: "B. Google Cloud", num: 8, title: "Credenciales de Google Maps Platform", url: "https://console.cloud.google.com/google/maps-apis/credentials" },
+        { cat: "B. Google Cloud", num: 9, title: "Administrar claves API", url: "https://docs.cloud.google.com/docs/authentication/api-keys" },
+        { cat: "B. Google Cloud", num: 10, title: "Buenas prácticas de seguridad para Google Maps Platform", url: "https://developers.google.com/maps/api-security-best-practices" },
+        { cat: "B. Google Cloud", num: 11, title: "Modificar la facturación de un proyecto", url: "https://docs.cloud.google.com/billing/docs/how-to/modify-project" },
+        { cat: "B. Google Cloud", num: 12, title: "Google Cloud Billing", url: "https://console.cloud.google.com/billing" },
+        { cat: "C. Gemini CLI", num: 13, title: "Repositorio oficial de Gemini CLI", url: "https://github.com/google-gemini/gemini-cli" },
+        { cat: "C. Gemini CLI", num: 14, title: "Instalación de Gemini CLI", url: "https://github.com/google-gemini/gemini-cli/blob/main/docs/get-started/installation.mdx" },
+        { cat: "C. Gemini CLI", num: 15, title: "Configuración de Gemini CLI", url: "https://geminicli.com/docs/get-started/configuration/" },
+        { cat: "C. Gemini CLI", num: 16, title: "Configuración de servidores MCP en Gemini CLI", url: "https://geminicli.com/docs/tools/mcp-server/" },
+        { cat: "C. Gemini CLI", num: 17, title: "Guía de servidores MCP de Gemini CLI", url: "https://google-gemini.github.io/gemini-cli/docs/tools/mcp-server.html" },
+        { cat: "D. MCP y agentes", num: 18, title: "Documentación oficial del Model Context Protocol", url: "https://modelcontextprotocol.io/" },
+        { cat: "D. MCP y agentes", num: 19, title: "Documentación de Google ADK", url: "https://google.github.io/adk-docs/" },
+        { cat: "D. MCP y agentes", num: 20, title: "Repositorio de ejemplos ADK de Google", url: "https://github.com/google/adk-samples" },
+        { cat: "D. MCP y agentes", num: 21, title: "Configuración MCP en una aplicación de IA en Google Cloud", url: "https://docs.cloud.google.com/" },
+        { cat: "E. OAuth y herramientas complementarias", num: 22, title: "OAuth 2.0 de Google", url: "https://developers.google.com/identity/protocols/oauth2" },
+        { cat: "E. OAuth y herramientas complementarias", num: 23, title: "Node.js", url: "https://nodejs.org/" },
+        { cat: "E. OAuth y herramientas complementarias", num: 24, title: "Google Maps Platform", url: "https://mapsplatform.google.com/" },
+        { cat: "E. OAuth y herramientas complementarias", num: 25, title: "Precios de Google Maps Platform", url: "https://mapsplatform.google.com/pricing/" }
+      ];
+
+      /* ========================================================================
+         2. SAFE STORAGE & TOAST FEEDBACK
+         ======================================================================== */
+      const Storage = {
+        get(key, fallback) {
+          try {
+            const raw = localStorage.getItem(key);
+            return raw !== null ? JSON.parse(raw) : fallback;
+          } catch (_) {
+            return fallback;
+          }
+        },
+        set(key, value) {
+          try {
+            localStorage.setItem(key, JSON.stringify(value));
+          } catch (_) {}
+        }
+      };
+
+      let toastTimer = null;
+      function showToast(message) {
+        const toast = document.getElementById("toast-msg");
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+      }
+
+      /* ========================================================================
+         3. SINGLE-TEMPLATE ANIMATED SVG MANAGER (HOME & CRÉDITOS)
+         ======================================================================== */
+      const templateEl = document.getElementById("master-svg-template");
+      const MASTER_SVG_RAW = templateEl ? templateEl.innerHTML.trim() : "";
+      if (templateEl) templateEl.remove();
+
+      function buildUniqueSvgMarkup(prefix) {
+        return MASTER_SVG_RAW.replace(/__PREFIX__/g, prefix);
+      }
+
+      function mountSvgInstance(containerId, prefix) {
+        const host = document.getElementById(containerId);
+        if (!host || !MASTER_SVG_RAW) return;
+        if (!host.querySelector("svg")) {
+          host.innerHTML = buildUniqueSvgMarkup(prefix);
+        }
+      }
+
+      function repairVisibleSvgs() {
+        const homePanel = document.getElementById("tab-0");
+        const credPanel = document.getElementById("tab-15");
+        if (homePanel && homePanel.classList.contains("active")) {
+          mountSvgInstance("svg-host-home", "home_svg_");
+        }
+        if (credPanel && credPanel.classList.contains("active")) {
+          mountSvgInstance("svg-host-credits", "cred_svg_");
+        }
+      }
+
+      setInterval(repairVisibleSvgs, 1500);
+
+      /* ========================================================================
+         4. TAB NAVIGATION & INDEX DRAWER (#dr)
+         ======================================================================== */
+      const sections = Array.from(document.querySelectorAll("section.tab-panel"));
+      const tabChips = Array.from(document.querySelectorAll("nav.tab-strip .chip[data-tab]"));
+      const drawer = document.getElementById("dr");
+      const drawerBackdrop = document.getElementById("dr-backdrop");
+      const menuBtn = document.getElementById("mb");
+      const prevBtn = document.getElementById("prev-tab-btn");
+      const nextBtn = document.getElementById("next-tab-btn");
+      let currentTabIndex = 0;
+
+      function toggleDrawer(forceState) {
+        const isOpen = typeof forceState === "boolean"
+          ? forceState
+          : !drawer.classList.contains("o");
+        drawer.classList.toggle("o", isOpen);
+        drawerBackdrop.classList.toggle("o", isOpen);
+        menuBtn.setAttribute("aria-expanded", String(isOpen));
+      }
+
+      function goToTab(index) {
+        const targetIdx = Math.max(0, Math.min(sections.length - 1, Number(index)));
+        currentTabIndex = targetIdx;
+
+        sections.forEach((sec, idx) => {
+          sec.classList.toggle("active", idx === targetIdx);
+        });
+
+        tabChips.forEach((chip, idx) => {
+          const isActive = idx === targetIdx;
+          chip.classList.toggle("active", isActive);
+          if (isActive) {
+            chip.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+          }
+        });
+
+        Array.from(drawer.children).forEach((link, idx) => {
+          link.classList.toggle("on", idx === targetIdx);
+        });
+
+        prevBtn.style.visibility = targetIdx === 0 ? "hidden" : "visible";
+        nextBtn.style.visibility = targetIdx === sections.length - 1 ? "hidden" : "visible";
+
+        if (targetIdx === 0) mountSvgInstance("svg-host-home", "home_svg_");
+        if (targetIdx === 15) mountSvgInstance("svg-host-credits", "cred_svg_");
+
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        updateReadProgress();
+      }
+
+      // Poblar dinámicamente el índice desde las secciones reales
+      sections.forEach((sec, idx) => {
+        const link = document.createElement("a");
+        const title = sec.dataset.t || (sec.querySelector("h2") ? sec.querySelector("h2").textContent : `Sección ${idx}`);
+        link.textContent = (idx ? `${idx}. ` : "") + title;
+        link.setAttribute("role", "button");
+        link.setAttribute("tabindex", "0");
+        link.addEventListener("click", () => {
+          goToTab(idx);
+          toggleDrawer(false);
+        });
+        link.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            goToTab(idx);
+            toggleDrawer(false);
+          }
+        });
+        drawer.appendChild(link);
+      });
+
+      tabChips.forEach((chip) => {
+        chip.addEventListener("click", () => {
+          goToTab(Number(chip.dataset.tab));
+          toggleDrawer(false);
+        });
+      });
+
+      document.querySelectorAll("[data-goto]").forEach((btn) => {
+        btn.addEventListener("click", () => goToTab(Number(btn.dataset.goto)));
+      });
+
+      menuBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleDrawer();
+      });
+
+      drawerBackdrop.addEventListener("click", () => toggleDrawer(false));
+
+      document.getElementById("ix").addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleDrawer(true);
+      });
+
+      document.getElementById("brand-logo-btn").addEventListener("click", () => {
+        goToTab(0);
+        toggleDrawer(false);
+      });
+
+      prevBtn.addEventListener("click", () => goToTab(currentTabIndex - 1));
+      nextBtn.addEventListener("click", () => goToTab(currentTabIndex + 1));
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") toggleDrawer(false);
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest("#dr, #mb, #ix")) {
+          toggleDrawer(false);
+        }
+      });
+
+      /* ========================================================================
+         5. RENDER DYNAMIC SOURCES & INTERACTIVE CHECKLIST
+         ======================================================================== */
+      function renderSources() {
+        const container = document.getElementById("official-sources-container");
+        if (!container) return;
+        let lastCat = "";
+        const frag = document.createDocumentFragment();
+
+        OFFICIAL_SOURCES.forEach((item) => {
+          if (item.cat !== lastCat) {
+            lastCat = item.cat;
+            const h3 = document.createElement("h3");
+            h3.textContent = item.cat;
+            frag.appendChild(h3);
+          }
+          const card = document.createElement("div");
+          card.className = "url-item";
+          card.innerHTML = `
+            <div class="url-title">${item.num}. ${item.title}</div>
+            <div class="url-text">${item.url}</div>
+            <div class="url-actions">
+              <a href="${item.url}" target="_blank" rel="noopener noreferrer" class="btn-primary">🌐 Abrir enlace en nueva ventana</a>
+              <button class="btn-secondary copy-btn" data-copy="${item.url}">📋 Copiar URL</button>
+            </div>
+          `;
+          frag.appendChild(card);
+        });
+        container.appendChild(frag);
+      }
+
+      function renderChecklist() {
+        const container = document.getElementById("interactive-checklist-container");
+        const badge = document.getElementById("checklist-progress-badge");
+        if (!container || !badge) return;
+
+        const savedState = Storage.get("maps_mcp_checklist_v1", {});
+        container.innerHTML = "";
+
+        function updateBadge() {
+          const total = CHECKLIST_ITEMS.length;
+          const done = Object.values(savedState).filter(Boolean).length;
+          const pct = Math.round((done / total) * 100);
+          badge.textContent = `Progreso: ${done} / ${total} completados (${pct}%)`;
+        }
+
+        CHECKLIST_ITEMS.forEach((text, idx) => {
+          const label = document.createElement("label");
+          label.className = "checklist-item" + (savedState[idx] ? " checked" : "");
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = Boolean(savedState[idx]);
+
+          cb.addEventListener("change", () => {
+            savedState[idx] = cb.checked;
+            label.classList.toggle("checked", cb.checked);
+            Storage.set("maps_mcp_checklist_v1", savedState);
+            updateBadge();
+          });
+
+          const span = document.createElement("span");
+          span.textContent = text;
+          label.appendChild(cb);
+          label.appendChild(span);
+          container.appendChild(label);
+        });
+
+        updateBadge();
+
+        document.getElementById("reset-checklist-btn").addEventListener("click", () => {
+          CHECKLIST_ITEMS.forEach((_, idx) => { savedState[idx] = false; });
+          Storage.set("maps_mcp_checklist_v1", savedState);
+          renderChecklist();
+          showToast("Lista de comprobación reiniciada");
+        });
+      }
+
+      /* ========================================================================
+         6. Q&A EXPAND / COLLAPSE ALL BUTTONS (DEFAULT: COLLAPSED)
+         ======================================================================== */
+      const qaItems = () => Array.from(document.querySelectorAll("details.qa-item"));
+      document.getElementById("expand-all-qa-btn").addEventListener("click", () => {
+        qaItems().forEach((d) => { d.open = true; });
+        showToast("Todas las 33 respuestas desplegadas");
+      });
+      document.getElementById("collapse-all-qa-btn").addEventListener("click", () => {
+        qaItems().forEach((d) => { d.open = false; });
+        showToast("Todas las 33 respuestas plegadas");
+      });
+
+      /* ========================================================================
+         7. CLIPBOARD COPY WITH FALLBACK
+         ======================================================================== */
+      function copyTextToClipboard(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          if (ok) {
+            showToast("✅ Copiado al portapapeles");
+            return;
+          }
+        } catch (_) {
+          document.body.removeChild(ta);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text)
+            .then(() => showToast("✅ Copiado al portapapeles"))
+            .catch(() => showToast("⚠️ Selecciona y copia el texto manualmente"));
+        } else {
+          showToast("⚠️ Selecciona y copia el texto manualmente");
+        }
+      }
+
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest(".copy-btn");
+        if (!btn) return;
+        const text = btn.getAttribute("data-copy");
+        if (text) copyTextToClipboard(text);
+      });
+
+      /* ========================================================================
+         8. INTERNAL LIVE SEARCH ACROSS ALL TABS
+         ======================================================================== */
+      const searchInput = document.getElementById("search-input");
+      const searchClearBtn = document.getElementById("search-clear-btn");
+      const searchPanel = document.getElementById("search-results-panel");
+      const searchHitsList = document.getElementById("search-hits-list");
+      const searchCountLabel = document.getElementById("search-count-label");
+
+      function runSearch(query) {
+        const clean = query.trim().toLowerCase();
+        searchClearBtn.style.display = clean ? "block" : "none";
+        if (clean.length < 2) {
+          searchPanel.classList.remove("visible");
+          return;
+        }
+
+        const hits = [];
+        sections.forEach((sec, tabIdx) => {
+          const tabTitle = sec.dataset.t || `Pestaña ${tabIdx}`;
+          const blocks = sec.querySelectorAll("h2, h3, p, li, td, summary, pre");
+          blocks.forEach((el) => {
+            const txt = el.textContent.trim();
+            const pos = txt.toLowerCase().indexOf(clean);
+            if (pos !== -1 && hits.length < 25) {
+              const start = Math.max(0, pos - 45);
+              const snippet = (start > 0 ? "..." : "") + txt.slice(start, start + 130) + "...";
+              hits.push({ tabIdx, tabTitle, snippet });
+            }
+          });
+        });
+
+        searchCountLabel.textContent = `${hits.length} coincidencia(s) para «${query.trim()}»`;
+        searchHitsList.innerHTML = "";
+
+        if (hits.length === 0) {
+          searchHitsList.innerHTML = "<p style='margin-top:8px;'>No se encontraron resultados.</p>";
+        } else {
+          hits.forEach((hit) => {
+            const div = document.createElement("div");
+            div.className = "search-hit";
+            div.innerHTML = `<strong style="color:var(--text-accent);font-size:0.82rem;">📍 ${hit.tabTitle}</strong><div style="font-size:0.88rem;margin-top:3px;">${hit.snippet}</div>`;
+            div.addEventListener("click", () => {
+              goToTab(hit.tabIdx);
+              searchPanel.classList.remove("visible");
+            });
+            searchHitsList.appendChild(div);
+          });
+        }
+        searchPanel.classList.add("visible");
+      }
+
+      searchInput.addEventListener("input", (e) => runSearch(e.target.value));
+      searchClearBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        runSearch("");
+      });
+      document.getElementById("close-search-btn").addEventListener("click", () => {
+        searchPanel.classList.remove("visible");
+      });
+
+      /* ========================================================================
+         9. THEME TOGGLE (DEFAULT DARK), FONT SCALING & SVG PAUSE
+         ======================================================================== */
+      const themeBtn = document.getElementById("theme-toggle-btn");
+      let isDark = Storage.get("maps_mcp_dark_mode", true);
+
+      function applyTheme() {
+        document.documentElement.classList.toggle("dark", isDark);
+        themeBtn.textContent = isDark ? "☀️ Claro" : "🌙 Oscuro";
+        Storage.set("maps_mcp_dark_mode", isDark);
+      }
+
+      themeBtn.addEventListener("click", () => {
+        isDark = !isDark;
+        applyTheme();
+      });
+
+      let fontSizePx = Storage.get("maps_mcp_font_size", 16);
+      function applyFontSize() {
+        document.documentElement.style.setProperty("--base-font-size", fontSizePx + "px");
+        Storage.set("maps_mcp_font_size", fontSizePx);
+      }
+
+      document.getElementById("font-dec-btn").addEventListener("click", () => {
+        fontSizePx = Math.max(13, fontSizePx - 1);
+        applyFontSize();
+        showToast(`Tamaño de letra: ${fontSizePx}px`);
+      });
+
+      document.getElementById("font-inc-btn").addEventListener("click", () => {
+        fontSizePx = Math.min(22, fontSizePx + 1);
+        applyFontSize();
+        showToast(`Tamaño de letra: ${fontSizePx}px`);
+      });
+
+      let svgPaused = false;
+      document.getElementById("toggle-svg-anim-btn").addEventListener("click", () => {
+        svgPaused = !svgPaused;
+        document.body.classList.toggle("svg-paused", svgPaused);
+        showToast(svgPaused ? "⏸️ Animación SVG pausada" : "▶️ Animación SVG activa");
+      });
+
+      /* ========================================================================
+         10. PRINT / PDF HANDLER (MOUNTS ALL SVGS & OPENS ACCORDIONS TEMPORARILY)
+         ======================================================================== */
+      let closedDetailsBackup = [];
+
+      function prepareDocumentForPrint() {
+        mountSvgInstance("svg-host-home", "home_svg_");
+        mountSvgInstance("svg-host-credits", "cred_svg_");
+        closedDetailsBackup = [];
+        document.querySelectorAll("details").forEach((det) => {
+          if (!det.open) {
+            closedDetailsBackup.push(det);
+            det.open = true;
+          }
+        });
+      }
+
+      function restoreDocumentAfterPrint() {
+        closedDetailsBackup.forEach((det) => {
+          det.open = false;
+        });
+        closedDetailsBackup = [];
+      }
+
+      window.addEventListener("beforeprint", prepareDocumentForPrint);
+      window.addEventListener("afterprint", restoreDocumentAfterPrint);
+
+      document.getElementById("print-pdf-btn").addEventListener("click", () => {
+        try {
+          prepareDocumentForPrint();
+          window.print();
+          setTimeout(restoreDocumentAfterPrint, 500);
+        } catch (_) {
+          restoreDocumentAfterPrint();
+          showToast("Abre este archivo directamente en el navegador y utiliza Ctrl+P o Cmd+P");
+        }
+      });
+
+      /* ========================================================================
+         11. DRAGGABLE FLOATING BUTTONS (INICIO & ARRIBA)
+         ======================================================================== */
+      function makeDraggableFab(el, onClickAction) {
+        let isDragging = false;
+        let hasMoved = false;
+        let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+        el.addEventListener("pointerdown", (e) => {
+          isDragging = true;
+          hasMoved = false;
+          const rect = el.getBoundingClientRect();
+          startX = e.clientX;
+          startY = e.clientY;
+          origLeft = rect.left;
+          origTop = rect.top;
+          el.setPointerCapture(e.pointerId);
+        });
+
+        el.addEventListener("pointermove", (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
+          if (Math.abs(dx) > 4 || Math.abs(dy) > 4) hasMoved = true;
+          if (!hasMoved) return;
+
+          const maxX = window.innerWidth - el.offsetWidth - 8;
+          const maxY = window.innerHeight - el.offsetHeight - 8;
+          const nextX = Math.max(8, Math.min(maxX, origLeft + dx));
+          const nextY = Math.max(66, Math.min(maxY, origTop + dy));
+
+          el.style.left = nextX + "px";
+          el.style.top = nextY + "px";
+          el.style.right = "auto";
+          el.style.bottom = "auto";
+        });
+
+        el.addEventListener("pointerup", (e) => {
+          if (!isDragging) return;
+          isDragging = false;
+          el.releasePointerCapture(e.pointerId);
+          if (!hasMoved) {
+            onClickAction();
+          }
+        });
+      }
+
+      makeDraggableFab(document.getElementById("fab-home"), () => {
+        goToTab(0);
+        toggleDrawer(false);
+      });
+
+      makeDraggableFab(document.getElementById("fab-top"), () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      /* ========================================================================
+         12. READING PROGRESS BAR
+         ======================================================================== */
+      const progressBar = document.getElementById("read-progress-bar");
+      function updateReadProgress() {
+        const scrollTop = window.scrollY || document.documentElement.scrollTop;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+        progressBar.style.width = pct + "%";
+      }
+      window.addEventListener("scroll", updateReadProgress, { passive: true });
+
+      /* ========================================================================
+         13. INITIALIZATION
+         ======================================================================== */
+      applyTheme();
+      applyFontSize();
+      renderSources();
+      renderChecklist();
+      goToTab(0);
+    })();
+  </script>
+</body>
+</html>
